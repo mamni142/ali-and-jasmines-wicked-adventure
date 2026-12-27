@@ -46,7 +46,7 @@ export const boot = (L, c, c2, trim, trim2, slim = 1) => [
 ];
 /** Foot around the ankle: ball .08 ahead, sole .063 below. */
 export const foot = (c, c2, trim, trim2, slim = 1) => [
-  P(blob(.052 * slim, .05, .056 * slim, 3), c, { c2, at: [0, .004, -.004] }), P(tube([[0, 0, -.05], [0, -.012, .005], [0, -.024, .065], [0, -.031, .128]], t => (.0475 - t * .011) * slim * Math.sqrt(Math.min(1, Math.min(t * 7 + .3, (1 - t) * 5 + .05))), 16, 14), c, { c2 }),
+  P(blob(.052 * slim, .05, .056 * slim, 3), c, { c2, at: [0, .004, -.004] }), P(tube([[0, 0, -.05], [0, -.012, .005], [0, -.024, .065], [0, -.031, .128]], t => (.0475 - t * .011) * slim * Math.sqrt(Math.min(1, Math.min(t * 7 + .3, (1 - t) * 5))), 16, 14), c, { c2 }),
   P(block(.08 * slim, .02, .2, .48), 0x1a0f12, { at: [0, -.053, .035] }), P(block(.056 * slim, .034, .05, .35), 0x1a0f12, { at: [0, -.046, -.04] }), P(ring(.0525 * slim, .03, .0075, { seg: 18, flat: .6 }), trim), P(block(.026, .026, .012), trim2, { at: [0, .03, .056 * slim] })
 ];
 

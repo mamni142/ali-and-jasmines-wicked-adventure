@@ -30,7 +30,7 @@ export class Inventory {
   item(k) { const [a, i] = k.split(':'), G = this.g.gear; return a === 'b' ? G.bag[+i] : a === 's' ? G.on[i] : this.trade && this.g.market.stock[this.trade.id][+i]?.it; }
   toggle(on = !this.on, trade = null) {
     const g = this.g; if (on === this.on) return; if (on && (g.state !== 'play' || g.player.dead)) return; this.on = on; this.trade = on ? trade : null; this.held = null; this.hover(null); this.ghost.classList.remove('on'); g.sound.play('ui');
-    if (on) { g.gear.fresh = 0; this.turn = this.vel = 0; this.undo = null; this.quiet = g.rest && !g.roam.hot; this.pick(); g.talk = null; g.hud.talk(null); g.hud.atlas(false); g.player.vx = g.player.vz = 0; g.mode('bag'); this.draw(); } else { g.player.flair = null; g.player.turnT = 9; g.player.rig.pose.hop = 0; g.mode('play'); g.canvas.focus({ preventScroll: true }); }
+    if (on) { g.gear.fresh = 0; this.turn = this.vel = 0; this.undo = null; this.quiet = g.rest && !g.roam.hot && !g.duel; this.pick(); g.talk = null; g.hud.talk(null); g.hud.atlas(false); { const P = g.player; P.loose(); P.act.stop(); P.atk = 9; P.hurtT = 0; if (P.dashT > 0) { P.dashT = 0; g.fx.release(P.trail); P.trail = null; g.spells.dashFx(P.elem.id, ...P.from, P.x, P.z); } P.vx = P.vz = 0; } g.mode('bag'); this.draw(); } else { g.player.flair = null; if (g.player.turnT < 9) { g.player.rig.yaw += g.player.rig.spin || 0; g.player.rig.spin = 0; } g.player.turnT = 9; g.player.rig.pose.hop = 0; g.mode('play'); g.canvas.focus({ preventScroll: true }); }
   }
   /* ---------- moving things ---------- */
   no(t) { this.g.sound.play('deny'); this.g.hud.toast(t); }

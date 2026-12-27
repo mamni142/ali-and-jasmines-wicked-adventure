@@ -25,12 +25,12 @@ export async function createRenderer(canvas) {
 }
 
 export function createPost(renderer, scene, camera) {
-  const u = { story: uniform(1), hurt: uniform(0), flash: uniform(0), tint: uniform(new THREE.Color(1, 1, 1)), chroma: uniform(0), calm: uniform(1), aspect: uniform(1.6), dim: uniform(0), dof: uniform(0), focus: uniform(8), rings: uniformArray([...Array(3)].map(() => new THREE.Vector4(0, 0, 0, 0)), 'vec4') };
+  const u = { story: uniform(1), hurt: uniform(0), flash: uniform(0), tint: uniform(new THREE.Color(1, 1, 1)), chroma: uniform(0), calm: uniform(1), aspect: uniform(1.6), dim: uniform(0), near: uniform(camera.near), far: uniform(camera.far), dof: uniform(0), focus: uniform(8), rings: uniformArray([...Array(3)].map(() => new THREE.Vector4(0, 0, 0, 0)), 'vec4') };
   const scenePass = pass(scene, camera, { samples: 4 }); // hardware MSAA
   const src = scenePass.getTextureNode();
   const glow = bloom(src, .62, .3, 1.05); glow.setResolutionScale?.(renderer.low ? .23 : .5); // only HDR values above 1 bloom
 
-  const depthTex = scenePass.getTextureNode('depth'), viewZOf = p => perspectiveDepthToViewZ(depthTex.sample(p).r, uniform(camera.near), uniform(camera.far));
+  const depthTex = scenePass.getTextureNode('depth'), viewZOf = p => perspectiveDepthToViewZ(depthTex.sample(p).r, u.near, u.far);
   // Circle of confusion from real depth: sharp around the focus plane, opening up behind it
   const coc = z => smoothstep(1.3, 11, z.negate().sub(u.focus)).add(smoothstep(1.6, 4.5, u.focus.add(z)).mul(.7)).min(1);
   const NB = renderer.low ? 8 : 20;
@@ -86,7 +86,7 @@ export class Resolution {
   }
 }
 
-const SM = new THREE.Matrix4(), SQ = new THREE.Quaternion(), UP = new THREE.Vector3(0, 1, 0);
+const SV = new THREE.Vector3(), SM = new THREE.Matrix4(), SQ = new THREE.Quaternion(), UP = new THREE.Vector3(0, 1, 0);
 export class CameraRig {
   constructor() {
     this.cam = new THREE.PerspectiveCamera(28, 1.6, 4, 110);
@@ -117,7 +117,7 @@ export class CameraRig {
     this.holdT = Math.max(0, (this.holdT || 0) - dt); this.tight = damp(this.tight || 0, this.holdT > 0 ? 1.5 : 0, this.holdT > 0 ? 16 : 9, dt); this.wideT = Math.max(0, (this.wideT || 0) - dt); { const go = this.wideT > 0, k = go ? 900 : 170, c = go ? 48 : 19; this.wide ??= 0; this.wideV ??= 0; for (let i = 0; i < 3; i++) { const h = Math.min(dt, .05) / 3; this.wideV += ((go ? this.wideTo : 0) - this.wide) * k * h - this.wideV * c * h; this.wide += this.wideV * h; } } const fov = 28 + this.punch - this.tight + this.wide;
     if (Math.abs(fov - this.cam.fov) > .001) { this.cam.fov = fov; this.cam.updateProjectionMatrix(); }
     const S = this.show; if (S && S.k > .0005) { // title shot; k eases to 0 so the camera swoops up into the fight
-      const m = SM.lookAt(S.pos, S.look, UP); SQ.setFromRotationMatrix(m); this.cam.position.lerp(S.pos, S.k); this.cam.quaternion.slerp(SQ, S.k); this.cam.fov = lerp(fov, S.fov, S.k); this.cam.updateProjectionMatrix(); this.was = true; } else if (this.was) { this.was = false; this.cam.fov = fov; this.cam.updateProjectionMatrix(); }
+      const m = SM.lookAt(S.pos, S.look, UP); SQ.setFromRotationMatrix(m); this.cam.position.lerp(S.pos, S.k); this.cam.quaternion.slerp(SQ, S.k); U.view.value.lerp(SV.set(0, 0, 1).applyQuaternion(SQ), Math.min(1, S.k * 1.2)).normalize(); /* cards face the lens that is really there */ this.cam.fov = lerp(fov, S.fov, S.k); this.cam.near = S.near || 4; this.cam.updateProjectionMatrix(); this.was = true; } else if (this.was) { this.was = false; this.cam.fov = fov; this.cam.near = 4; this.cam.updateProjectionMatrix(); }
     this.cam.updateMatrixWorld();
   }
 }

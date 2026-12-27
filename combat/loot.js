@@ -53,7 +53,7 @@ export const worth = it => Math.round((5 + it.lvl * 1.6) * TIERS[it.tier].price)
 /** One number for "is it better": every bonus measured against its own scale. */
 export const score = it => it ? Object.entries(it.st).reduce((s, [k, v]) => s + v / STATS[k].base * (STATS[k].el ? .6 : 1), it.legend ? 4 : 0) : 0;
 
-const KEY = 'wickwood-gear', BAG = 42, valid = it => it && KINDS.includes(it.kind) && TIERS[it.tier] && it.st && Object.keys(it.st).every(k => STATS[k] && Number.isFinite(it.st[k])) && BASE[it.kind][0][it.b] && (!it.legend || LEGENDS[it.legend]) && (!it.set || SETS[it.set] && PIECES.includes(it.kind));
+const KEY = 'wickwood-gear', BAG = 42, valid = it => it && Number.isFinite(it.lvl) && (!it.a || DYE[it.a]) && (!it.z || TAIL[it.z]) && KINDS.includes(it.kind) && TIERS[it.tier] && it.st && Object.keys(it.st).every(k => STATS[k] && Number.isFinite(it.st[k])) && BASE[it.kind][0][it.b] && (!it.legend || LEGENDS[it.legend]) && (!it.set || SETS[it.set] && PIECES.includes(it.kind));
 export class Gear {
   constructor(g) { this.g = g; this.size = BAG; this.bag = Array(BAG).fill(null); this.on = Object.fromEntries(Object.keys(SLOTS).map(k => [k, null])); this.gold = 0; this.hp = 0; this.fresh = 0; this.load(); }
   load() { try { const d = JSON.parse(localStorage.getItem(KEY)); if (!d) return; for (const k in this.on) if (valid(d.on?.[k]) && this.fits(d.on[k], k)) this.on[k] = d.on[k]; (d.bag || []).slice(0, BAG).forEach((it, i) => { this.bag[i] = valid(it) ? it : null; }); this.gold = Math.max(0, Math.round(+d.gold) || 0); } catch { } }
@@ -68,7 +68,7 @@ export class Gear {
   apply() {
     const g = this.g, b = g.talents.over(g.base), s = this.sum(), pass = {}; for (const k in this.on) if (this.on[k]?.legend) pass[this.on[k].legend] = true;
     g.stats = { ...b, dmg: b.dmg * (1 + s.power / 100), crit: b.crit + s.crit / 100, critDmg: b.critDmg + s.critDmg / 100, cast: 1 + s.cast / 100, speed: b.speed + s.move / 100, taken: b.taken * 100 / (100 + s.armor), react: b.react + (pass.star ? .5 : 0), el: Object.fromEntries(ELS.map(k => [k, b.el[k] + s[k] / 100])), pass }; { const n = setsOn(this.on); for (const k in n) if (n[k] > 3) SETS[k].four(g.stats); }
-    const P = g.player, hp = s.hp + b.hp, d = hp - this.hp; if (d) { this.hp = hp; P.max += d; P.hp = P.dead ? P.hp : clamp(P.hp + Math.max(0, d), 1, P.max); } this.dress();
+    const P = g.player, hp = s.hp + b.hp, d = hp - this.hp; if (d) { this.hp = hp; P.max += d; P.hp = P.dead ? P.hp : clamp(P.hp + d, 1, P.max); } this.dress();
   }
   dress() { const on = this.on, look = k => on[k] && { cloth: on[k].dye, trim: TIERS[on[k].tier].trim, tier: on[k].tier }; for (const h of this.g.player.heroes) h.rig.wear({ staff: look('staff'), hat: look('hat'), cloak: look('cloak'), boots: look('boots'), amulet: look('amulet'), ring: look('ring1') || look('ring2') }); }
   add(it, at) { const i = at ?? this.bag.indexOf(null); if (i < 0 || this.bag[i]) return false; this.bag[i] = it; this.save(); return true; }

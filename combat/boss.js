@@ -35,7 +35,7 @@ export class Boss {
   update(dt, e) {
     const g = this.g, P = g.player; if (e !== this.e) { e.gone = true; return; } const slow = e.st.chill > 0 ? .85 : 1, D = dt * slow; e.t += D; const dx = P.x - e.x, dz = P.z - e.z, d = Math.hypot(dx, dz) || 1; let vx = 0, vz = 0; e.kx *= Math.exp(-7 * dt); e.kz *= Math.exp(-7 * dt); e.x += e.kx * dt; e.z += e.kz * dt;
     if (e.state === 'spawn') { e.pres = clamp(e.t / 1.7); if (e.t > 2) { e.state = 'idle'; e.solid = true; e.t = 0; e.wait = .6; } }
-    else if (e.state === 'dying') { e.pres = 1 - clamp((e.t - 1) / 1.5); if (e.pres <= 0) { e.gone = true; this.rig.visible = false; g.hud.boss(null); for (let i = 0; i < 4; i++) g.drop(e.x + rand(-2, 2), e.z + rand(-1, 1)); } }
+    else if (e.state === 'dying') { e.pres = 1 - clamp((e.t - 1) / 1.5); if (e.pres <= 0) { e.gone = true; this.rig.visible = false; this.e = null; g.hud.boss(null); for (let i = 0; i < 4; i++) g.drop(e.x + rand(-2, 2), e.z + rand(-1, 1)); } }
     else if (e.state === 'stun') { if (e.t > 2.1) { e.state = 'idle'; e.t = 0; e.wait = .3; } }
     else if (e.state === 'idle') {
       const want = d > 3.4 ? 1 : 0; vx = dx / d * 2.7 * want * (e.rage ? 1.3 : 1); vz = dz / d * 2.7 * want * (e.rage ? 1.3 : 1);

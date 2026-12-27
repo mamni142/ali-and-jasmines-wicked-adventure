@@ -56,7 +56,7 @@ export class Arts {
   surge(x, z, dx, dz, tx, tz) {
     const g = this.g, s = g.spells, fx = g.fx, c = EL.lightning.c, P = g.player, a0 = Math.atan2(dz, dx), N = 7 + g.stats.chain; s.channel(); g.rig.kick(3); g.rig.push(dx * .22, dz * .22); fx.form(F.VOLTDISC, x, .03, z, 2.2, .6, c); fx.light(P.tip.x, 1.6, P.tip.z, 0x9fe4ff, 40, .3);
     const arc = (p, q, k) => { fx.bolts.add(p, q, { w: .56 * k, dur: .3, fork: .3, wild: .5 }); for (let i = 0; i < 2; i++) fx.bolts.add(p, q, { w: .12 * k, dur: .36, coil: { r: .3 * k, turns: Math.max(1.5, Math.hypot(q.x - p.x, q.z - p.z) * .55), ph: i * Math.PI }, hue: i * .45 }); };
-    for (let w = 0; w < 3; w++) g.after(w * .42 + .01, () => {
+    for (let w = 0; w < 3; w++) g.after(w * .42 + .01, () => { if (P.dead) return;
       const seen = new Set(), K = [1, .75, .75][w]; let t = s.lock(P.x, P.z, a0) || s.nearest(P.x, P.z, 9.5), p = { x: P.tip.x, y: P.tip.y, z: P.tip.z };
       if (!t) { const q = { x: tx + Math.cos(w * 2.1) * .9, y: .1, z: tz + Math.sin(w * 2.1) * .9 }; arc(p, q, K); s.impactStar(q.x, q.z, 1); g.sound.play('snap', .02, w * 2); return s.blast(q.x, q.z, 1.7, 24, 'lightning', { boomless: true }); }
       const last = () => { s.blast(p.x, p.z, 1.9, 18, 'lightning', { boomless: true }); s.impactStar(p.x, p.z, 1.1); g.rig.shake(.22); g.sound.play('thunder', .1); };
@@ -123,7 +123,7 @@ export class Arts {
     for (let i = 0; i < 70; i++) { const a = rand(TAU); fx.embers(x + Math.cos(a) * .3, rand(.4, 1.8), z + Math.sin(a) * .3, 1, i % 3 ? i % 3 > 1 ? 0xe9b6ff : 0x9a5cff : GOLD, { dir: a + .8, cone: .25, speed: rand(6, 19), up: rand(1, 7), g: 8, size: rand(.022, .055), life: rand(.5, 1.2), drag: 2, i: 2.8 }); } fx.shards(x, .5, z, 14, 0x8a5fc0, { speed: 10, up: 10, glow: .8 }); s.blast(x, z, r, 60, 'arcane', { plain: true });
   }
   blink(aa) {
-    const g = this.g, P = g.player, fx = g.fx, c = EL.arcane.c, x0 = P.x, z0 = P.z, ax = Math.cos(aa), az = Math.sin(aa), far = clamp(Math.hypot(g.aim.x - x0, g.aim.z - z0), 2.5, 7), p = { x: x0, z: z0 }; for (let d = 0; d < far; d += .3) { p.x += ax * .3; p.z += az * .3; g.world.resolve(p, P.r); } // slides round what is solid, passes through what is alive
+    const g = this.g, P = g.player, fx = g.fx, c = EL.arcane.c, x0 = P.x, z0 = P.z, ax = Math.cos(aa), az = Math.sin(aa), far = clamp(Math.hypot(g.aim.x - x0, g.aim.z - z0), 2.5, 7), p = { x: x0, z: z0, fy: P.fy || 0 }; for (let d = 0; d < far; d += .3) { p.x += ax * .3; p.z += az * .3; g.world.resolve(p, P.r); } // slides round what is solid, passes through what is alive
     P.loose(); P.act.stop(); P.castLock = .1; P.inv = Math.max(P.inv, .4); P.aimA = aa; g.sound.play('blink'); g.rig.widen(1.6, .1);
     // Gone: the crouched shape stays a moment as starlight over a turning seal
     P.rig.u.sq.value.set(1.1, .8, 1.1); P.rig.ghost(new THREE.Color(1.7, .75, 2.6), .8); const seal = fx.decal(G.SIGIL, x0, z0, 1.75, 1.3, c), inner = fx.decal(G.SIGIL, x0, z0, .95, 1.2, GOLD, { a: .8 }); this.run(1.3, (k, dt, t) => { seal.rot = t * 2.6; inner.rot = -t * 4; });

@@ -78,7 +78,7 @@ export class Drops {
   level(x, z) { return 1 + this.g.wave * .8 + ({ autumn: 1, frost: 2.5, storm: 3.5, astral: 5 }[regionAt(x, z)] || 0); }
   /** What the fallen leave behind. */
   from(e) {
-    const lvl = this.level(e.x, e.z), k = e.kind; if (e.boss) { this.g.after(1.7, () => { this.gold(120 + lvl * 14, e.x, e.z); const n = 5; for (let i = 0; i < n; i++) this.g.after(i * .16, () => this.spill(roll({ lvl: lvl + 2, tier: i === 0 ? (Math.random() < .4 ? 4 : 3) : i < 3 ? rollTier(1.5, 2) : rollTier(1.5, 1) }), e.x, e.z, { a: i / n * TAU + .3, v: 1.7 })); }); return; }
+    const lvl = this.level(e.x, e.z), k = e.kind; if (e.boss) { this.g.after(1.7, () => { this.gold(120 + lvl * 14, e.x, e.z); const n = e.brain ? 7 : 5; for (let i = 0; i < n; i++) this.g.after(i * .16, () => this.spill(roll({ lvl: lvl + 2, tier: i === 0 ? (Math.random() < (e.brain ? .7 : .4) ? 4 : 3) : e.brain && i === 1 ? 3 : i < 3 ? rollTier(1.5, 2) : rollTier(1.5, 1) }), e.x, e.z, { a: i / n * TAU + .3, v: 1.7 })); }); return; }
     if (Math.random() < (e.elite ? 1 : k === 'capling' ? .3 : .5)) this.gold((k === 'mossback' ? 9 : k === 'acolyte' ? 5 : 2.5) * (1 + lvl * .12) * (e.elite ? 3 : 1) * rand(.7, 1.3), e.x, e.z);
     if (e.elite || Math.random() < { capling: .075, acolyte: .13, mossback: .38 }[k]) this.spill(roll({ lvl, tier: e.elite ? rollTier(1.5, 1) : rollTier(k === 'mossback' ? 1.3 : 1) }), e.x, e.z);
   }

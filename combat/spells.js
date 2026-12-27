@@ -24,9 +24,9 @@ export class Spells {
   nearest(x, z, r, skip) { let b = null, d = r * r; for (const e of this.g.enemies.list) { if (e.dead || !e.solid || skip?.has(e) || !this.same(e)) continue; const q = (e.x - x) ** 2 + (e.z - z) ** 2; if (q < d) { d = q; b = e; } } return b; }
 
   /** The foe closest to where the player is aiming; anything in front of the hero beats anything behind. */
-  lock(x, z, a) { const A = this.g.aim; let b = null, best = 14; for (const e of this.g.enemies.list) { if (e.dead || !e.solid) continue; const ex = e.x - x, ez = e.z - z, d = Math.hypot(ex, ez), q = Math.abs(angDiff(a, Math.atan2(ez, ex))), m = Math.hypot(e.x - A.x, e.z - A.z); if (d > 12.5 || q > 1.15 && m > 2.5) continue; const s = m + q * 1.6 + d * .12 + (q > 1.57 ? 6 : 0); if (s < best) { best = s; b = e; } } return b; }
+  lock(x, z, a) { const A = this.g.aim; let b = null, best = 14; for (const e of this.g.enemies.list) { if (e.dead || !e.solid || !this.same(e)) continue; const ex = e.x - x, ez = e.z - z, d = Math.hypot(ex, ez), q = Math.abs(angDiff(a, Math.atan2(ez, ex))), m = Math.hypot(e.x - A.x, e.z - A.z); if (d > 12.5 || q > 1.15 && m > 2.5) continue; const s = m + q * 1.6 + d * .12 + (q > 1.57 ? 6 : 0); if (s < best) { best = s; b = e; } } return b; }
   /** Next living foe for a seeker already in the air: near it, and preferably ahead of it. */
-  relock(p) { let b = null, best = 9; const a = Math.atan2(p.dz, p.dx); for (const e of this.g.enemies.list) { if (e.dead || !e.solid || p.hits.has(e)) continue; const d = Math.hypot(e.x - p.x, e.z - p.z), s = d + Math.abs(angDiff(a, Math.atan2(e.z - p.z, e.x - p.x))) * .9; if (d < 8 && s < best) { best = s; b = e; } } return b; }
+  relock(p) { let b = null, best = 9; const a = Math.atan2(p.dz, p.dx); for (const e of this.g.enemies.list) { if (e.dead || !e.solid || p.hits.has(e) || !this.same(e)) continue; const d = Math.hypot(e.x - p.x, e.z - p.z), s = d + Math.abs(angDiff(a, Math.atan2(e.z - p.z, e.x - p.x))) * .9; if (d < 8 && s < best) { best = s; b = e; } } return b; }
   /** One turning sigil under every hunted foe, however many seekers share it. */
   sigils(dt) {
     const on = new Set(); for (const p of this.proj) if (p.seek && p.tgt && !p.dead) on.add(p.tgt); for (const e of on) if (!this.locks.has(e)) this.locks.set(e, { k: 0, it: this.g.fx.decal(G.LOCK, e.x, e.z, e.r * 1.5 + .5, 1e9, E('arcane'), { y: .05, a: 0 }) });
@@ -96,7 +96,7 @@ export class Spells {
   /** Tempest Overcharge: four bolts come down round a spinning storm; they look for enemies first. */
   tempest(x, z, R) {
     const g = this.g, fx = g.fx, c = E('lightning'), a0 = rand(TAU); this.gust(x, z, R * 1.3, .5); fx.form(F.VOLTDISC, x, .03, z, R * 1.15, 1.05, c); g.after(.06, () => fx.form(F.IONS, x, .03, z, R * .5, .8, c, { h: 3.4 })); for (let i = 0; i < 12; i++) { const a = rand(TAU), b = a + rand(.5, 1.3), q = R * rand(.35, .95), y = i % 3 ? .07 : rand(.8, 2.6); fx.bolts.add({ x: x + Math.cos(a) * q, y, z: z + Math.sin(a) * q }, { x: x + Math.cos(b) * q, y: i % 3 ? .07 : y + rand(-.6, .6), z: z + Math.sin(b) * q }, { w: rand(.13, .22), dur: rand(.14, .26), fork: .7, wild: 1.4, flat: i % 3 > 0, hue: rand(.6), delay: rand(.75) }); } g.distort(x, z, R * 1.3, .45, .01); g.rig.shake(.25);
-    for (let i = 0; i < 4; i++) g.after(.1 + i * .11, () => { const L = g.enemies.list.filter(e => !e.dead && e.solid && Math.hypot(e.x - x, e.z - z) < R * 1.05), e = L.length ? pick(L) : null, a = a0 + i * TAU * .382 * 1.02, q = R * rand(.62, .85), X = e ? e.x : x + Math.cos(a) * q, Z = e ? e.z : z + Math.sin(a) * q; this.pillarBolt(X, Z); this.blast(X, Z, 1.5, 30, 'lightning', { boomless: true, plain: true, heavy: true }); });
+    for (let i = 0; i < 4; i++) g.after(.1 + i * .11, () => { const L = g.enemies.list.filter(e => !e.dead && e.solid && this.same(e) && Math.hypot(e.x - x, e.z - z) < R * 1.05), e = L.length ? pick(L) : null, a = a0 + i * TAU * .382 * 1.02, q = R * rand(.62, .85), X = e ? e.x : x + Math.cos(a) * q, Z = e ? e.z : z + Math.sin(a) * q; this.pillarBolt(X, Z); this.blast(X, Z, 1.5, 30, 'lightning', { boomless: true, plain: true, heavy: true }); });
   }
   /** Keeps a sky bolt off the wizard and inside the picture. */
   aside(x, z) { const P = this.g.player; if (Math.abs(x - P.x) < 1.1 && z > P.z - .6 && z < P.z + 3.5) x = P.x + (x < P.x || x === P.x && P.tip.x < P.x ? -1.15 : 1.15); return [x, Math.min(z, P.z + 4)]; }
@@ -163,7 +163,7 @@ channel() {
   update(dt) {
     const g = this.g, W = g.world, P = g.player;
     for (const p of this.proj) {
-      p.t += dt;
+      if (p.dead) continue; p.t += dt;
       if (p.seek) { // fan out, then bend in ever harder while gathering speed
         if (p.tgt && (p.tgt.dead || !p.tgt.solid) || !p.tgt && p.t > .12) p.tgt = this.relock(p); const T = p.tgt, k = Math.max(0, p.t - .12), a = Math.atan2(p.dz, p.dx), b = T ? Math.atan2(T.z - p.z, T.x - p.x) : p.a0, w = Math.min(24, k * 52 + (k > 0 ? 1.5 + p.home * .15 : 0)), n = a + clamp(angDiff(a, b), -w * dt, w * dt); p.dx = Math.cos(n); p.dz = Math.sin(n); p.sp = 11 + 13 * Math.min(1, p.t / .6) ** 1.6; if (T) p.y = damp(p.y, clamp(T.h * .5, .6, 1.6), 5, dt);
         if (Math.random() < dt * 34) g.fx.embers(p.x + rand(-.1, .1), p.y + rand(-.1, .1), p.z + rand(-.1, .1), 1, Math.random() < .5 ? 0xffb0f4 : 0x9a5cff, { speed: .6, up: .5, g: .4, life: .55, size: .022, i: 3 });
@@ -192,7 +192,7 @@ channel() {
     if (el === 'frost') for (const q of big ? [-.24, -.12, 0, .12, .24] : [step ? .05 : -.05]) this.shoot({ ...dir(q), type: S.GLOW, lance: big ? .82 : 1.05, dmg: m(big ? 7.5 : 10.5), size: .5, w: .5, i: .16, sp: 25, life: .62, pierce: 2, rw: big ? .24 : .34 });
     if (el === 'arcane') { const tgt = this.lock(x, z, a); for (const q of big ? (st.seek ? [-.62, -.2, .2, .62] : [-.44, .14, .44]) : st.seek > 1 ? (step ? [.5, -.2] : [-.5, .2]) : [step ? .42 : -.42]) this.shoot({ ...dir(q), type: S.SEEK, seek: true, a0: a, tgt, dmg: m(big ? 8.5 : 10), size: .56, sp: 11, life: 1.7, home: 6 + st.home, i: 1.1, rw: .24 }); }
     if (el === 'lightning') {
-      let t = null, best = 1e9; for (const e of g.enemies.list) { if (e.dead || !e.solid) continue; const ex = e.x - x, ez = e.z - z, d = Math.hypot(ex, ez), q = Math.abs(angDiff(a, Math.atan2(ez, ex))); if (d < 9 + e.r && q < .6 + .5 / Math.max(.5, d) && d + q * 7 < best) { best = d + q * 7; t = e; } }
+      let t = null, best = 1e9; for (const e of g.enemies.list) { if (e.dead || !e.solid || !this.same(e)) continue; const ex = e.x - x, ez = e.z - z, d = Math.hypot(ex, ez), q = Math.abs(angDiff(a, Math.atan2(ez, ex))); if (d < 9 + e.r && q < .6 + .5 / Math.max(.5, d) && d + q * 7 < best) { best = d + q * 7; t = e; } }
       const c = E(el), s = { x: T0.x, y: T0.y, z: T0.z }; if (!t) { const r = 7.5, ex = x + dx * r, ez = z + dz * r; g.fx.bolt(s, { x: ex, y: .3, z: ez }, c, .8, .22, 1); this.zap(ex, .3, ez, c, fin > 1 ? 1.25 : 1); for (let i = 1; i < 9; i++) g.breakUrns(x + dx * i * .85, z + dz * i * .85, .5); return; }
       const seen = new Set(); let p = s; for (let i = 0; i < (big ? 4 : 2) + st.chain && t; i++) { seen.add(t); g.fx.bolt(p, { x: t.x, y: t.h * .5, z: t.z }, c, (i ? .7 : 1) * fin * .75, .22, 1); this.zap(t.x, t.h * .5, t.z, c, (big ? 1.25 : 1) * .82 ** i, Math.atan2(t.z - p.z, t.x - p.x)); this.hit(t, m(big ? 17 : 11) * .82 ** i, el, { kb: 3, dx: t.x - p.x, dz: t.z - p.z, big }); p = { x: t.x, y: t.h * .5, z: t.z }; t = this.nearest(p.x, p.z, 5, seen); } if (big) g.fx.decal(G.VOLT, p.x, p.z, 1.7, .4, c);
     }

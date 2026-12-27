@@ -28,7 +28,7 @@ export class TalentTree {
     addEventListener('resize', () => { this.fresh = true; this.age = Math.min(this.age, .3); });
   }
   toggle(on = !this.on) {
-    const g = this.g; if (on === this.on || on && (g.state !== 'play' || g.player.dead)) return; this.on = on; this.hover(null); this.haul = null; $('#held').classList.remove('on'); g.sound.play('ui');
+    const g = this.g; if (on === this.on || on && (g.state !== 'play' || g.player.dead)) return; this.on = on; this.hover(null); this.haul = null; this.el.classList.remove('haul'); $('#held').classList.remove('on'); g.sound.play('ui');
     if (on) { this.age = 0; this.fresh = true; this.undo = null; g.talk = null; g.hud.talk(null); g.hud.atlas(false); g.mode('tree'); this.draw(); } else { this.share.hidden = true; g.mode('play'); g.canvas.focus({ preventScroll: true }); }
   }
   no(t) { this.g.sound.play('deny'); this.g.hud.toast(t); }

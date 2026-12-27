@@ -101,7 +101,7 @@ export class Breakables {
   under(x, z) { for (const u of this.grid.near(x, z)) if ((u.x - x) ** 2 + (u.z - z) ** 2 < (u.r + .02) ** 2) return true; return false; }
   near(x, z) { return this.grid.near(x, z); }
   redraw() { const k = this.kit; k.near(k.x, k.z, true); }
-  break(u) { u.alive = false; u.hot = false; u.row.off = true; u.gone = 0; this.redraw(); }
+  break(u) { u.alive = false; u.hot = false; u.row.off = true; u.gone = 0; this.kit.redraw(u.kind); }
   reset() { for (const u of this.list) { u.alive = true; u.hot = false; u.row.off = false; } this.redraw(); }
   shadows(g, x, z) { for (const u of this.near2(x, z)) if (u.alive) g.shadows.push(u.shade[0], u.shade[1]); }
   near2(x, z) { if (!this.seen || hypot(x - this.sx, z - this.sz) > 2) { this.sx = x; this.sz = z; this.seen = this.list.filter(u => abs(u.x - x) < 17 && abs(u.z - z) < 17); } return this.seen; }

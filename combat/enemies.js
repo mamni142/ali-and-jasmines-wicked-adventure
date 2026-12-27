@@ -4,6 +4,7 @@ import * as THREE from 'three/webgpu';
 import { Swarm } from '../characters/rigAnimator.js';
 import { buildCapling, CAPLING, buildAcolyte, ACOLYTE, buildMossback, MOSSBACK, buildToad, TOAD } from '../characters/creatures.js';
 import { Boss } from './boss.js';
+import { Guardians } from './guardians.js';
 import { EL } from './spells.js';
 import { G, S } from '../engine/vfx.js';
 import { CAMP, WORLD } from '../world/environment.js';
@@ -22,7 +23,7 @@ const STRIKE = .62, HOT = 0xff4326;
 export class Enemies {
   constructor(game) {
     this.g = game; this.list = []; const sc = game.scene, mk = (a, c, cap, glow) => new Swarm(a(), sc, c, cap, { glow });
-    this.sw = { capling: mk(buildCapling, CAPLING, 48, 0xffc04a), acolyte: mk(buildAcolyte, ACOLYTE, 20, 0x59dcff), mossback: mk(buildMossback, MOSSBACK, 12, 0xffa030), toad: mk(buildToad, TOAD, 1, 0xffb050) }; this.boss = new Boss(game, this); this.plan = new Tactics(game, this);
+    this.sw = { capling: mk(buildCapling, CAPLING, 48, 0xffc04a), acolyte: mk(buildAcolyte, ACOLYTE, 20, 0x59dcff), mossback: mk(buildMossback, MOSSBACK, 12, 0xffa030), toad: mk(buildToad, TOAD, 1, 0xffb050) }; this.boss = new Boss(game, this); this.guard = new Guardians(game, this); this.plan = new Tactics(game, this);
   }
   spawn(kind, x, z, lvl = 0, o = {}) {
     const K = KIND[kind]; const e = { kind, K, x, z, r: K.r, h: K.h, mass: K.mass, hp: K.hp * (1 + lvl * .16), sp: K.sp * rand(.9, 1.1) * (1 + Math.min(.3, lvl * .02)), dmg: K.dmg * (1 + lvl * .07), poise: K.poise, kx: 0, kz: 0, flash: 0, reactCd: 0, yaw: Math.atan2(this.g.player.x - x, this.g.player.z - z), st: { burn: 0, shock: 0, chill: 0, freeze: 0, arcane: 0 }, state: 'spawn', t: 0, cd: rand(.5, 1.6), pres: 0, clip: 'idle', ct: rand(2), prev: 0, blend: 1, solid: false, size: K.scale * rand(.94, 1.07), side: Math.random() < .5 ? -1 : 1, sq: 0, ...o };
@@ -32,9 +33,9 @@ export class Enemies {
   /** Whatever it was drawing on the ground or gathering in its hands goes with it. */
   strip(e) { this.interrupt(e); if (e.ring) { e.ring.dead = true; e.ring = null; } this.g.spells.free(e); }
   interrupt(e) { if (e.tele) { e.tele.dead = true; e.tele = null; } if (e.boss) return; if (e.state === 'wind' || e.state === 'strike') { e.state = 'chase'; e.cd = rand(.6, 1.2); this.clip(e, 'idle'); } }
-  stagger(e, d) { if (e.boss) return this.boss.stagger(); if (e.state === 'wind' && !e.dead && e.hp > 0) { const g = this.g; if (g.t > (this.saidT || 0)) { this.saidT = g.t + .3; g.hud.callout(e.x, e.h + .5, e.z, 'INTERRUPTED', '#ffe9b0', 'small'); } g.sound.play('splinter', .08); g.fx.sprite(S.STAR, e.x, e.h * .9, e.z, .9, .2, 0xffe0a0, { i: .8 }); d = Math.max(d, .6); e.cd = rand(1, 1.8); } this.interrupt(e); e.poise = e.K.poise; e.state = 'stun'; e.t = d; e.sq = -.6; this.clip(e, 'hurt'); }
+  stagger(e, d) { if (e.boss) return (e.brain || this.boss).stagger(); if (e.state === 'wind' && !e.dead && e.hp > 0) { const g = this.g; if (g.t > (this.saidT || 0)) { this.saidT = g.t + .3; g.hud.callout(e.x, e.h + .5, e.z, 'INTERRUPTED', '#ffe9b0', 'small'); } g.sound.play('splinter', .08); g.fx.sprite(S.STAR, e.x, e.h * .9, e.z, .9, .2, 0xffe0a0, { i: .8 }); d = Math.max(d, .6); e.cd = rand(1, 1.8); } this.interrupt(e); e.poise = e.K.poise; e.state = 'stun'; e.t = d; e.sq = -.6; this.clip(e, 'hurt'); }
   kill(e, el, o = {}) {
-    if (e.dead) return; e.dead = true; e.solid = false; e.t = 0; this.interrupt(e); this.g.spells.free(e); const g = this.g, c = EL[el].c; g.kills++; g.score += e.K?.score || 500; g.sound.play('kill', .05); g.drops.from(e); g.talents.slain(e); if (e.boss) { this.boss.die(); return; } if (o.big) g.stop(.035); if (e.ring) e.ring.dead = true;
+    if (e.dead) return; e.dead = true; e.solid = false; e.t = 0; this.interrupt(e); this.g.spells.free(e); const g = this.g, c = EL[el].c; g.kills++; g.score += e.K?.score || 500; g.sound.play('kill', .05); g.drops.from(e); g.talents.slain(e); if (e.boss) { (e.brain || this.boss).die(); return; } if (o.big) g.stop(.035); if (e.ring) e.ring.dead = true;
     const fx = g.fx, { x, z, h } = e, fall = e.fall = e.st.freeze > 0 ? 'frost' : FALL[el] ? el : 'arcane'; e.yaw0 = e.yaw; if (e.kind === 'mossback' && fall !== 'arcane') fx.shards(x, .6, z, 10, 0x66647a, { speed: 6, up: 8, size: .2 });
     if (fall === 'frost') { e.pres = 0; g.sound.play('shatter', .08); for (let i = 0; i < 18; i++) fx.shards(x + rand(-.5, .5) * e.r, h * rand(.1, .95), z + rand(-.4, .4) * e.r, 1, i % 4 ? 0x1f7cc4 : 0x8fd8f4, { speed: rand(3, 8), up: rand(3, 8), size: rand(.07, .16) * (e.kind === 'mossback' ? 1.3 : 1), glow: .45, life: 1.9 }); fx.embers(x, h * .5, z, 14, 0xdaf8ff, { speed: 8, up: 5, size: .026, life: .8 }); fx.mist(x, z, .5, 5, 0x7fc4d8); fx.decal(G.FROST, x, z, e.r * 2.6, 2.6, EL.frost.c, { y: .016, p: rand(TAU) }); fx.light(x, 1, z, 0x4fc4ff, 16, .25); }
     else if (fall === 'fire') { e.kx *= 1.2; e.kz *= 1.2; for (let i = 0; i < 5; i++) { const a = i / 5 * TAU; fx.blaze.add(x + Math.cos(a) * e.r * .7, z + Math.sin(a) * e.r * .6, h * rand(.55, .95), e.r * .42, rand(.45, .65), { vx: e.kx * .5, vz: e.kz * .5, drag: 6, delay: i * .04 }); } fx.light(x, 1, z, 0xff7b20, 18, .5); }
@@ -53,18 +54,18 @@ export class Enemies {
     if (e.fall === 'lightning') { for (let i = 0; i < 6; i++) { const a = i / 6 * TAU + rand(.6), q = rand(.9, 1.8); fx.bolts.add({ x, y: h * .55, z }, { x: x + Math.cos(a) * q, y: Math.max(.06, h * .55 + rand(-1, .9)), z: z + Math.sin(a) * q * .8 }, { w: .15, dur: rand(.12, .22), fork: .7, wild: 1.5 }); } fx.sprite(S.GLOW, x, h * .5, z, e.r * 1.5, .1, 0x5fb8ff, { i: .8 }); fx.light(x, 1, z, 0x7fd4ff, 16, .18); fx.embers(x, h * .5, z, 24, 0xe4fbff, { speed: 13, up: 8, g: 22, e: .55, size: .03, life: .8, drag: .7, i: 3 }); fx.puff(x, h * .4, z, .55, 0x2a2f52, 3, .25); }
     if (e.fall === 'arcane') { fx.sprite(S.IMPLODE, x, h * .5, z, .5 + e.r * .3, .4, EL.arcane.c); fx.wave(x, z, 1.3 + e.r, .34, EL.arcane.c, .5); fx.light(x, 1, z, 0xc070ff, 14, .25); g.after(.15, () => fx.embers(x, h * .5, z, 20, 0xe6b0ff, { speed: 8, up: 4, g: 6, size: .032, life: .7, i: 3 })); }
   }
-  clear() { for (const e of this.list) this.strip(e); this.list.length = 0; this.boss.hide(); }
+  clear() { for (const e of this.list) this.strip(e); this.list.length = 0; this.boss.hide(); this.guard.hide(); }
   get alive() { return this.list.reduce((n, e) => n + !e.dead, 0); }
 
   update(dt) {
-    const g = this.g, P = g.player; this.plan.deal(dt); let attackers = 0; for (const e of this.list) if (e.state === 'wind') attackers++;
+    const g = this.g, P = g.player; this.guard.arena.update(dt); this.plan.deal(dt); let attackers = 0; for (const e of this.list) if (e.state === 'wind') attackers++;
     for (const e of this.list) {
       e.flash = damp(e.flash, 0, 13, dt); e.reactCd -= dt; { const h = Math.min(dt, .03); e.sqv = (e.sqv || 0) + (-e.sq * 520 - (e.sqv || 0) * 19) * h; e.sq = clamp(e.sq + e.sqv * h, -1.2, 1.2); } const s = e.st; if (s.jolt > 0) s.jolt -= dt; if (e.ring) { e.ring.x = e.x; e.ring.z = e.z; e.ring.y = e.h * .5 + Math.sin(g.t * 3) * .08; } for (const k of ['shock', 'chill', 'arcane']) s[k] = Math.max(0, s[k] - dt);
       if (!e.dead && e.solid) {
         if (s.burn > 0) { s.burn -= dt; s.bt = (s.bt || 0) - dt; if (s.bt <= 0) { s.bt = .5; g.sound.play('burn', .12); g.spells.hit(e, (s.burnD || 2) * g.stats.burn, 'fire', { dot: true }); g.fx.decal(G.GLOW, e.x, e.z, e.r * 4, .6, 0xff7a2a, { a: .7 }); } if (Math.random() < dt * 11) { const a = rand(TAU); g.fx.blaze.add(e.x + Math.cos(a) * e.r * .75, e.z + Math.sin(a) * e.r * .75, rand(.45, .8), e.r * rand(.22, .34), rand(.3, .5), { y: e.h * rand(.1, .6), vx: e.vx || 0, vz: e.vz || 0, drag: .5 }); } if (Math.random() < dt * 22) g.fx.embers(e.x + rand(-.5, .5) * e.r, e.h * rand(.3, .9), e.z + .1, 1, Math.random() < .5 ? 0xffb040 : 0xff5a10, { speed: .5, up: 3.4, g: -2, life: .7, size: .028, drag: 1 }); }
         if (s.shock > 0 && Math.random() < dt * 4) { const a = rand(TAU), y = e.h * rand(.5, .95); g.fx.bolts.add({ x: e.x + Math.cos(a) * e.r * .6, y, z: e.z + Math.sin(a) * e.r * .6 }, { x: e.x + Math.cos(a + .9) * e.r * 1.4, y: y - rand(.1, .5), z: e.z + Math.sin(a + .9) * e.r * 1.4 }, { w: .07, dur: .12, fork: .3, wild: 1.5 }); } if (s.arcane > 0 && Math.random() < dt * 9) { const a = g.t * 5; g.fx.embers(e.x + Math.cos(a) * e.r * 1.3, e.h * .7, e.z + Math.sin(a) * e.r, 1, EL.arcane.c, { speed: .3, up: .6, g: 0, life: .5 }); }
       }
-      if (e.boss) { this.boss.update(dt, e); continue; }
+      if (e.boss) { (e.brain || this.boss).update(dt, e); continue; }
       const frozen = s.freeze > 0; if (frozen) { s.freeze -= dt; e.kx = e.kz = 0; if (s.freeze <= 0) g.spells.free(e); if (s.freeze <= 0 && !e.dead) g.fx.shards(e.x, .5, e.z, 6, 0xa5ecff, { glow: .4 }); } const slow = frozen ? 0 : s.chill > 0 ? .6 : 1, D = dt * slow, f = Math.exp(-6.5 * dt);
       e.x += e.kx * dt; e.z += e.kz * dt; e.kx *= f; e.kz *= f; const via = !e.dead && g.world.houses.guide(e, P); let dx = (via ? via[0] : P.x) - e.x, dz = (via ? via[1] : P.z) - e.z; if (via && !frozen) { // indoors, whoever gets nowhere (a barrel, a pillar, a comrade) steps round it
         const q = e.snag ||= { x: e.x, z: e.z, t: 0, s: e.x * 7 % 1 > .5 ? 1 : -1, d: 0 }; if ((q.t += dt) > .4) { if (q.d <= 0 && Math.hypot(e.x - q.x, e.z - q.z) < .2) { q.d = rand(.5, 1.1); q.s = -q.s; } q.x = e.x; q.z = e.z; q.t = 0; } if (q.d > 0) { q.d -= dt; const x = dx; dx = dx * .1 + dz * q.s; dz = dz * .1 - x * q.s; } }
@@ -105,7 +106,7 @@ export class Enemies {
   draw() {
     const g = this.g; for (const k in this.sw) this.sw[k].begin();
     for (const e of this.list) { if (e.boss) continue; const rise = g.world.floor(e.x, e.z, e); if (rise > 1.7 && g.world.houses.now) { e.stand = rise; continue; } const w = this.sw[e.kind], q = e.sq * .18 + (e.state === 'spawn' ? Math.sin(clamp(e.t / .75) * Math.PI) * -.2 : 0), jolt = e.st.jolt > 0 || e.dead && e.fall === 'lightning' ? .055 : 0, sh = jolt ? rand(-jolt, jolt) : e.state === 'wind' ? Math.sin(g.t * 60) * .015 : 0, sk = e.shrink ?? 1; w.push(e.x + sh, .006 + (e.lift || 0) + (e.stand = Math.abs((e.stand ?? rise) - rise) > 2 ? rise : damp(e.stand ?? rise, rise, 20, .016)) + e.h * .5 * (1 - sk), e.z + (jolt ? rand(-jolt, jolt) : 0), e.size * sk, w.row(e.clip, e.ct), e.prev, 1 - e.blend * e.blend * (3 - 2 * e.blend), e.yaw, e.flash > .01 ? e.flash + 2 * (e.tint || 0) : 0, e.st.freeze > 0 ? 1 : e.st.chill > 0 ? .3 : 0, statusOf(e), clamp(e.pres), 1 - q, 1 + q, e.state === 'wind' ? .35 + e.t / e.K.wind * 1.05 + (e.cue ? .35 : 0) : e.elite ? 1 : 0, e.roll || 0, e.pitch || 0); if (!e.dead && Math.abs(e.stand) < .8) g.shadows.push({ x: e.x, z: e.z, r: e.r * 2 * e.pres }); }
-    const T = this.sw.toad; T.push(CAMP.x - .25, 0, CAMP.z - 2.05, 1.22, T.row('idle', g.t), 0, 0, this.ty = damp(this.ty ?? .2, clamp(Math.atan2(g.player.x - CAMP.x + .25, g.player.z - CAMP.z + 2.05), -.9, .9), 3, .016), 0, 0, 0, 1, 1, 1, 0); g.shadows.push({ x: CAMP.x - .25, z: CAMP.z - 2, r: 1.25 }); for (const k in this.sw) this.sw[k].end();
+    const T = this.sw.toad; if (g.state !== 'play' || Math.hypot(g.player.x - CAMP.x, g.player.z - CAMP.z) < 60) T.push(CAMP.x - .25, 0, CAMP.z - 2.05, 1.22, T.row('idle', g.t), 0, 0, this.ty = damp(this.ty ?? .2, clamp(Math.atan2(g.player.x - CAMP.x + .25, g.player.z - CAMP.z + 2.05), -.9, .9), 3, .016), 0, 0, 0, 1, 1, 1, 0); g.shadows.push({ x: CAMP.x - .25, z: CAMP.z - 2, r: 1.25 }); for (const k in this.sw) this.sw[k].end();
   }
 }
 

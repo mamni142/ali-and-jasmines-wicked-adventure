@@ -66,7 +66,7 @@ export class Orrery {
   /** `s` size; `town`: the smaller one over the fountain, two rings and a heart of clear water-blue. */
   constructor(scene, { x, y, z, s: size = 1, town = false } = SHRINE) {
     this.at = { x, y, z }; const root = this.root = new THREE.Group(); root.position.set(x, y, z); root.scale.setScalar(size); scene.add(root);
-    const pulse = sin(U.time.mul(1.9)).mul(.5).add(.5).mul(.35).add(.8), metal = gold(pulse), dust = trail(), C = uniform(new THREE.Vector3(x, y, z)); this.C = C; this.rings = [];
+    this.flare = uniform(0); this.rev = 0; const pulse = sin(U.time.mul(1.9)).mul(.5).add(.5).mul(.35).add(.8).add(this.flare), metal = gold(pulse), dust = trail(), C = uniform(new THREE.Vector3(x, y, z)); this.C = C; this.rings = [];
     const add = (p, g, m, shade = true) => { const q = new THREE.Mesh(g, m); q.castShadow = shade; q.receiveShadow = false; p.add(q); return q; };
     const L = [[2.06, .3, 0x5fd0ff, [.1, .42, 1], [.4, .85, 1.3], PI / 2], [1.68, -.46, 0xffa04a, [1, .3, .06], [1.4, .7, .25], 1.05], [1.3, .66, 0xff6ad8, [.95, .12, .75], [1.4, .5, 1.2], -1.2]]; let parent = root, up = 0;
     L.forEach(([r, w, c, deep, core, turn], i) => { // each ring turns on pins set in the one outside it
@@ -87,7 +87,7 @@ export class Orrery {
     this.update(0, x, z); root.updateMatrixWorld(true);
   }
   update(t, px, pz) {
-    const A = this.at; if (hypot(px - A.x, pz - A.z) > 60) return; for (const [g, w, a] of this.rings) g.rotation.x = a + t * w; const H = this.heart; H.rotation.y = t * .16; H.position.y = sn(t * 1.1) * .05; this.C.value.set(A.x, A.y + H.position.y * this.root.scale.x, A.z);
+    t += this.rev; /* turned on faster than time alone would */ const A = this.at; if (hypot(px - A.x, pz - A.z) > 60) return; for (const [g, w, a] of this.rings) g.rotation.x = a + t * w; const H = this.heart; H.rotation.y = t * .16; H.position.y = sn(t * 1.1) * .05; this.C.value.set(A.x, A.y + H.position.y * this.root.scale.x, A.z);
     this.root.updateMatrixWorld(true); for (const s of this.stones) s.at.value.setFromMatrixPosition(s.matrixWorld);
   }
 }

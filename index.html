@@ -21,7 +21,7 @@
   <div id="loot" aria-hidden="true"></div>
   <div id="float" aria-hidden="true"></div>
   <div id="quest" class="shadow"><h2 id="qh"></h2><p id="qp"></p><div id="pips"></div><div id="relics"></div></div>
-  <div id="boss" class="shadow"><h3>The Hollow Stag</h3><div class="bar"><i class="lag" id="blag"></i><i id="bfill"></i></div><div class="bar" id="bpoise"><i></i></div></div>
+  <div id="boss" class="shadow"><h3>The Hollow Stag</h3><small id="btitle"></small><div class="frame"><div class="bar"><i class="lag" id="blag"></i><i id="bfill"></i></div><s style="left:65%"></s><s style="left:30%"></s></div><div class="bar" id="bpoise"><i></i></div></div>
   <div id="mapbox"><canvas id="map"></canvas><p id="fps" class="shadow"></p><div id="purse"><i>New</i><span></span><kbd>I</kbd></div></div>
   <div id="found" role="status"></div>
   <div id="banner" class="shadow"></div>
@@ -34,9 +34,9 @@
 </div>
 <section class="sheet" id="load"><h1><small>Ali and Jasmine's </small>Wicked Adventure</h1><p id="ltxt">Lighting the lanterns</p><div class="bar"><i id="lbar"></i></div></section>
 <section class="sheet" id="title">
-  <h1><small>Ali and Jasmine's</small><span>Wicked Adventure</span></h1>
+  <h1><small>Ali and Jasmine's</small><span>Wicked Adventure</span><svg class="flourish" viewBox="0 0 420 34" aria-hidden="true"><defs><linearGradient id="fg" x1="0" x2="0" y1="0" y2="1"><stop offset=".1" stop-color="#fff0bd"/><stop offset=".45" stop-color="#e2a748"/><stop offset=".62" stop-color="#7d4716"/><stop offset="1" stop-color="#d9a04c"/></linearGradient></defs><g fill="url(#fg)" stroke="#2a1205" stroke-width=".8"><path d="M4 17c52-9 104-8 150-2l22-9 12 11-12 11-22-9C108 25 56 26 4 17Z"/><path d="M416 17c-52-9-104-8-150-2l-22-9-12 11 12 11 22-9c46 6 98 7 150-2Z"/><path d="m210 1 15 16-15 16-15-16Z"/></g><path d="m210 7 9.500 10-9.500 10-9.500-10Z" fill="#8b3cff" stroke="#2a1205"/><path d="m210 7 9.500 10H210Z" fill="#e6c4ff"/><circle cx="182" cy="17" r="3.200" fill="#ff7a24"/><circle cx="238" cy="17" r="3.200" fill="#ff7a24"/></svg></h1>
   <button id="wake" type="button">Press Any Key to Begin</button>
-  <nav aria-label="Main menu"><div id="heroes" role="radiogroup" aria-label="Choose your hero"><button role="radio" data-h="0"><b>Ali</b><span>The wizard</span></button><button role="radio" data-h="1"><b>Jasmine</b><span>The witch</span></button></div><button class="cta" id="play">Enter the Clearing</button><p class="shadow" id="best"></p></nav>
+  <nav aria-label="Main menu"><div id="heroes" role="radiogroup" aria-label="Choose your hero"><button role="radio" data-h="0"><b>Ali</b><span>The wizard</span></button><button role="radio" data-h="1"><b>Jasmine</b><span>The witch</span></button></div><button class="cta" id="play">Enter the Clearing</button><p class="shadow" id="best"></p><button class="shadow" id="replay" type="button">Watch the intro</button></nav>
   <div class="keys shadow"><span><kbd>WASD</kbd>Move</span><span><kbd>LMB</kbd>Primary</span><span><kbd>RMB</kbd>Signature</span><span><kbd>Space</kbd>Dash</span><span><kbd>Q</kbd>Ultimate</span><span><kbd>1</kbd>to <kbd>4</kbd>Elements</span><span><kbd>E</kbd>Interact</span><span><kbd>I</kbd>Bag</span><span><kbd>K</kbd>Talents</span><span><kbd>Tab</kbd>Map</span><span><kbd>Esc</kbd>Pause</span><span><kbd>M</kbd>Mute</span></div>
 </section>
 <section id="tree" aria-label="Talents"></section>

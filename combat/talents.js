@@ -81,7 +81,7 @@ export class Talents {
 
   /* ---------- experience ---------- */
   slain(e) {
-    const g = this.g, P = g.player; if (P.dead) return; const n = Math.round((e.boss ? 240 : XP[e.kind] || 10) * (e.elite ? 2.5 : 1) * (1 + .07 * Math.max(0, g.wave - 1))); this.motes(e, e.boss ? 14 : e.elite ? 6 : e.kind === 'mossback' ? 4 : 2); this.gain(n);
+    const g = this.g, P = g.player; if (P.dead) return; const n = Math.round((e.brain ? 420 : e.boss ? 240 : XP[e.kind] || 10) * (e.elite ? 2.5 : 1) * (1 + .07 * Math.max(0, g.wave - 1))); this.motes(e, e.boss ? 14 : e.elite ? 6 : e.kind === 'mossback' ? 4 : 2); this.gain(n);
   }
   gain(n) {
     if (this.level >= TOP) return; this.xp += n; let up = 0; while (this.level < TOP && this.xp >= need(this.level)) { this.xp -= need(this.level); this.level++; up++; } if (this.level >= TOP) this.xp = 0; if (up) this.rise(up); this.save();

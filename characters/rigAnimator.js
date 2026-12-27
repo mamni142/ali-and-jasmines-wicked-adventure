@@ -2,7 +2,7 @@
 //  - LiveRig: bone matrices in uniform arrays, skinned and bent in the vertex shader (wizard, boss, afterimages)
 //  - Swarm:   clips baked to a Vertex Animation Texture (position + packed normal), one instanced draw per enemy kind
 import * as THREE from 'three/webgpu';
-import { attribute, varying, texture, textureLoad, uniform, uniformArray, vertexIndex, vec2, vec3, vec4, float, int, ivec2, sin, cos, mix, smoothstep, step, floor, fract, max, min, dot, abs, normalize, cross, length, atan, cameraViewMatrix, transformDirection, faceDirection, select } from 'three/tsl';
+import { attribute, varying, texture, textureLoad, uniform, uniformArray, vertexIndex, vec2, vec3, vec4, float, int, ivec2, sin, cos, mix, smoothstep, step, floor, fract, max, min, dot, abs, normalize, cross, length, atan, cameraViewMatrix, cameraPosition, transformDirection, faceDirection, select } from 'three/tsl';
 import { U, nz, noiseTex, PREMULT, canopy } from '../engine/shaders.js';
 import { instanced } from '../engine/vfx.js';
 import { Chains, N as LINKS } from './clothPhysics.js';
@@ -75,7 +75,7 @@ function shade(m, ol, { p, n, origin, fx, dye, glow, scale, width, rim, gear }) 
   m.emissiveNode = dark.oneMinus().mul(status.add(spark).add(cold.mul(.11)).add(spec.mul(F.y.oneMinus())).add(cold.add(.04).mul(fr).mul(rim).mul(occ).mul(.8)).add(vec3(.55, .6, 1).mul(key.mul(fr)).mul(lum.mul(1.2).add(.02).min(.4))).add(T.mul(glow).mul(K.y)).add(hue.mul(struck.mul(fr.mul(1.15).add(limb.mul(.35)).add(.05).mul(ashing.mul(-.9).add(1))))).add(vec3(1.5, .5, .1).mul(heat).mul(.5)).add(glow.add(.15).mul(edge).mul(2.4)).add(vec3(.4, .8, 1).mul(fr.add(nh.pow(30))).mul(F.y).mul(.22))).add(vec3(.0035, .0018, .006).mul(dark));
   if (gear) m.emissiveNode = m.emissiveNode.add(trim.rgb.mul(trim.w.sub(1).max(0)).mul(max(metal, thread)).mul(smoothstep(.1, 0, abs(fract(wp.y.mul(.55).add(wp.x.mul(.35)).sub(U.time.mul(.22))).sub(.5))).mul(1.1).add(sin(U.time.mul(2.1)).mul(.05).add(.12)))).mul(alive.select(float(1), float(0))); // a slow gleam climbs the finest metal
   m.maskNode = alive; m.maskShadowNode = F.w.greaterThan(.5);
-  ol.positionNode = P.add(n.mul(width)); ol.colorNode = mix(vec3(.007, .0052, .0137), base.mul(.07), .35).add(hue.mul(.75).mul(struck)); ol.maskNode = alive.and(K.y.lessThan(.5)).and(K.x.greaterThan(-.5));
+  { const sy = attribute('skin', 'vec3').y, over = step(1.5, sy.sub(floor(sy.add(.5).div(10)).mul(10))); ol.positionNode = P.add(n.mul(width)).sub(normalize(cameraPosition.sub(P)).mul(over.mul(.05))); } ol.colorNode = mix(vec3(.007, .0052, .0137), base.mul(.07), .35).add(hue.mul(.75).mul(struck)); ol.maskNode = alive.and(K.y.lessThan(.5)).and(K.x.greaterThan(-.5));
 }
 const clamp01 = v => v.clamp(0, 1);
 const mats = () => [new THREE.MeshLambertNodeMaterial({ side: THREE.DoubleSide }), new THREE.MeshBasicNodeMaterial({ side: THREE.BackSide })];
@@ -95,14 +95,14 @@ export class LiveRig {
   /** look: { staff, hat, cloak, boots, amulet, ring } each { cloth, trim, tier } or null. */
   wear(look) {
     if (!this.W) return; const c = new THREE.Color(); this.rig.parts.forEach((p, i) => {
-      const n = p.n, k = /^(staff|orb|halo)$/.test(n) ? 'staff' : /^(brim|cone|hood)$/.test(n) || n === 'head' ? 'hat' : /^(shin|foot)/.test(n) ? 'boots' : /^(scarf|tail)/.test(n) ? 'amulet' : /^fore/.test(n) ? 'ring' : /^(leg|hair|lock|eyes)/.test(n) || n === 'hips' ? '' : 'cloak', q = look[k];
+      const n = p.n, k = /^(staff|orb|halo)$/.test(n) ? 'staff' : /^(brim|cone|hood)$/.test(n) || n === 'head' ? 'hat' : /^(shin|foot)/.test(n) ? 'boots' : /^(scarf|tail|brooch)/.test(n) ? 'amulet' : /^fore/.test(n) ? 'ring' : /^(leg|hair|lock|eyes)/.test(n) || n === 'hips' ? '' : 'cloak', q = look[k];
       if (!q) { this.W[i].set(1, 1, 1, 0); this.M[i].set(1, 1, 1, 0); return; } c.set(q.cloth); this.W[i].set(c.r, c.g, c.b, k === 'ring' || k === 'amulet' ? 0 : k === 'cloak' || k === 'hat' ? 1 : 2); c.set(q.trim); this.M[i].set(c.r, c.g, c.b, q.tier === 4 ? 2 : q.tier === 3 ? 1.45 : 1);
     }); const s = look.cloak; if (s) { c.set(s.cloth); this.rig.parts.forEach((p, i) => { if (/^fore/.test(p.n)) this.W[i].set(c.r, c.g, c.b, 1); }); }
   }
   set visible(v) { if (this.model) { this.model.root.visible = v; v = false; } this.mesh.visible = this.line.visible = v; }
   ghost(color, d = .44) { if (this.model) return; const g = this.ghosts[this.gi = (this.gi + 1) % this.ghosts.length]; this.pose.R.forEach((v, i) => g.R[i].copy(v)); this.pose.B.forEach((v, i) => g.B[i].copy(v)); g.gu.pos.value.copy(this.u.pos.value); g.gu.cs.value.copy(this.u.cs.value); g.gu.sq.value.copy(this.u.sq.value); g.gu.c.value.copy(color); g.t = 0; g.d = d; g.mesh.visible = true; }
   update(dt) { const Y = this.yaw + this.spin; this.u.cs.value.set(Math.cos(Y), Math.sin(Y)); this.pose.resolve(); this.cloth?.step(dt); for (const g of this.ghosts) if (g.mesh.visible) { g.t += dt; const k = 1 - g.t / g.d; if (k <= 0) g.mesh.visible = false; g.gu.k.value = Math.max(0, k); } }
-  point(part, x, y, z, out = new THREE.Vector3()) { out.set(x, y, z).applyMatrix4(this.pose.w[this.rig.bone[part]]); const c = Math.cos(this.yaw + this.spin), s = Math.sin(this.yaw + this.spin), X = out.x * c + out.z * s, Z = out.z * c - out.x * s, o = this.u.pos.value; return out.set(o.x + X * this.scale, o.y + out.y * this.scale, o.z + Z * this.scale); }
+  point(part, x, y, z, out = new THREE.Vector3()) { out.set(x, y, z).applyMatrix4(this.pose.w[this.rig.bone[part]]); const c = Math.cos(this.yaw + this.spin), s = Math.sin(this.yaw + this.spin), X = (out.x *= this.u.sq.value.x) * c + (out.z *= this.u.sq.value.z) * s, Z = out.z * c - out.x * s, o = this.u.pos.value; return out.set(o.x + X * this.scale, o.y + out.y * this.u.sq.value.y * this.scale, o.z + Z * this.scale); }
 }
 
 const oct = n => { const s = Math.abs(n[0]) + Math.abs(n[1]) + Math.abs(n[2]); let a = n[0] / s, b = n[1] / s; if (n[2] < 0) { const c = (1 - Math.abs(b)) * (a < 0 ? -1 : 1); b = (1 - Math.abs(a)) * (b < 0 ? -1 : 1); a = c; } return Math.round((a * .5 + .5) * 4095) * 4096 + Math.round((b * .5 + .5) * 4095); };
@@ -119,5 +119,5 @@ export class Swarm {
   row(clip, t) { const c = this.clips[clip]; let u = t / c.dur; u = c.loop ? u - Math.floor(u) : Math.min(1, u); return c.row + u * c.frames; }
   begin() { this.n = 0; }
   push(x, y, z, s, ra, rb, k, yaw, flash, frost, burn, presence, sx, sy, rage, roll = 0, pitch = 0) { if (this.n < this.cap) this.I.a.set([x, y, z, s, ra, rb, k, yaw, flash, frost, burn, presence, sx, sy, rage, Math.round((roll + .5) * 1000) * 1024 + (pitch + .5) * 1000], this.n++ * 16); }
-  end() { this.I.g.instanceCount = this.n; for (const m of this.meshes) m.visible = this.n > 0; this.I.buf.needsUpdate = true; }
+  end() { this.I.g.instanceCount = this.n; for (const m of this.meshes) m.visible = this.n > 0; if (this.n) { this.I.buf.clearUpdateRanges(); this.I.buf.addUpdateRange(0, this.n * 16); this.I.buf.needsUpdate = true; } }
 }

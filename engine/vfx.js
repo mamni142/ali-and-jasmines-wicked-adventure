@@ -16,6 +16,8 @@ export function instanced(base, count, stride = 16) {
 }
 const col = new THREE.Color(), rgb = (c, k = 1) => { if (Array.isArray(c)) return [c[0] * k, c[1] * k, c[2] * k]; col.set(c); return [col.r * k, col.g * k, col.b * k]; };
 
+/** Neighbouring rows travel to the graphics card as one parcel. */
+const span = (b, s) => { const R = b.updateRanges, q = R[R.length - 1]; if (q && q.start + q.count === s) q.count += 16; else b.addUpdateRange(s, 16); };
 export class VFX {
   constructor(scene) {
     this.NG = 210; this.NS = 260; this.NE = 3200; this.ND = 760; this.items = []; this.sprites = []; this.lights = [];
@@ -59,7 +61,7 @@ export class VFX {
   }
   wave(x, z, size, dur, color, push = 1, o) { this.decal(G.WAVE, x, z, size, dur, color, o); if (push) this.waves.push({ x, z, r: size, t: 0, d: dur, s: push }); if (this.waves.length > 3) this.waves.shift(); }
   /** One solid ice crystal; growth, idle and collapse run on the GPU from its birth time. */
-  crystal(x, z, h, w, dur, color, lx = 0, lz = 0, delay = 0, { clear = .12, melt = .16 } = {}) { const i = this.ci = (this.ci + 1) % this.NC, c = rgb(color); this.cry.a.set([x, -.05, z, h, lx, 1, lz, w, c[0], c[1], c[2], melt, U.time.value + delay, dur, Math.random(), clear], i * 16); this.cry.buf.addUpdateRange(i * 16, 16); this.cry.dirty = true; return { i, born: this.cry.a[i * 16 + 12] }; }
+  crystal(x, z, h, w, dur, color, lx = 0, lz = 0, delay = 0, { clear = .12, melt = .16 } = {}) { const i = this.ci = (this.ci + 1) % this.NC, c = rgb(color); this.cry.a.set([x, -.05, z, h, lx, 1, lz, w, c[0], c[1], c[2], melt, U.time.value + delay, dur, Math.random(), clear], i * 16); span(this.cry.buf, i * 16); this.cry.dirty = true; return { i, born: this.cry.a[i * 16 + 12] }; }
   /** Remove a crystal early, unless its slot has already been reused. */
   melt({ i, born }) { if (this.cry.a[i * 16 + 12] !== born) return; this.cry.a[i * 16 + 13] = .001; this.cry.buf.addUpdateRange(i * 16, 16); this.cry.dirty = true; }
   /** A main spire with leaning satellites reads as one grown formation. */
@@ -67,7 +69,7 @@ export class VFX {
   boom(x, y, z, size, dur, color, o = {}) { return this.sprite(S.BOOM, x, y, z, size, dur, color, { grow: .25, vy: .7, ...o }); }
   mist(x, z, r, n, color) { for (let i = 0; i < n; i++) { const a = rand(TAU), q = r * Math.sqrt(rand(1)); this.sprite(S.SMOKE, x + Math.cos(a) * q, rand(.2, .5), z + Math.sin(a) * q, rand(1, 1.9), rand(1.1, 2.2), color, { vx: Math.cos(a) * rand(.2, .9), vz: Math.sin(a) * rand(.1, .5), vy: .15, grow: .7, a: rand(.16, .32) }); } }
   puff(x, y, z, size, color, n = 3, spread = .5) { for (let i = 0; i < n; i++) this.sprite(S.SMOKE, x + rand(-spread, spread), y + rand(.3), z + rand(-spread, spread) * .6, size * rand(.7, 1.2), rand(.45, .9), color, { vy: rand(.4, 1.1), vx: rand(-.6, .6), grow: .8, a: .38 }); }
-  _emit(b, i, x, y, z, vx, vy, vz, life, c, size, g, e, drag, w) { b.a.set([x, y, z, U.time.value, vx, vy, vz, life, c[0], c[1], c[2], size, g, e, drag, w], i * 16); b.buf.addUpdateRange(i * 16, 16); b.dirty = true; }
+  _emit(b, i, x, y, z, vx, vy, vz, life, c, size, g, e, drag, w) { b.a.set([x, y, z, U.time.value, vx, vy, vz, life, c[0], c[1], c[2], size, g, e, drag, w], i * 16); span(b.buf, i * 16); b.dirty = true; }
   embers(x, y, z, n, color, o = {}) {
     const { speed = 6, up = 4, life = .8, size = .06, g = 14, e = .45, drag = 1.6, dir = null, cone = .5, i = 2 } = o, c = rgb(color, i);
     for (let k = 0; k < n; k++) { const a = dir === null ? rand(TAU) : dir + rand(-cone, cone), s = speed * rand(.3, 1); this._emit(this.emb, this.ei = (this.ei + 1) % this.NE, x, y, z, Math.cos(a) * s, up * rand(.1, 1), Math.sin(a) * s, life * rand(.5, 1.2), c, size * rand(.6, 1.4), g, e, drag, 0); }
@@ -108,11 +110,11 @@ export class VFX {
     for (let i = this.waves.length - 1; i >= 0; i--) if ((this.waves[i].t += dt) > this.waves[i].d) this.waves.splice(i, 1);
   }
   _ribbons(dt) {
-    const P = this.rp.array, C = this.rc.array, NP = this.NP, V = U.view.value; let any = false;
+    const P = this.rp.array, C = this.rc.array, NP = this.NP, V = U.view.value; let any = false, lo = 1e9, hi = 0; const use = b => { any = true; lo = Math.min(lo, b); hi = Math.max(hi, b + NP * 2); };
     for (const r of this.ribbons) {
       const base = r.i * NP * 2;
-      if (!r.on) { if (!r.clean) { P.fill(0, base * 3, (base + NP * 2) * 3); C.fill(0, base * 4, (base + NP * 2) * 4); r.clean = true; any = true; } continue; }
-      r.clean = false; any = true; r.acc += dt;
+      if (!r.on) { if (!r.clean) { P.fill(0, base * 3, (base + NP * 2) * 3); C.fill(0, base * 4, (base + NP * 2) * 4); r.clean = true; use(base); } continue; }
+      r.clean = false; use(base); r.acc += dt;
       if (r.arc) { for (const p of r.pts) p.t = (p.t || 0) + dt; while (r.pts.length && r.pts[r.pts.length - 1].t > r.arc) r.pts.pop(); if (r.pts.length < 3) { P.fill(0, base * 3, (base + NP * 2) * 3); if (!r.src) r.on = false; continue; } }
       else if (r.src) { r.pts[0] = { x: r.src.x, y: r.src.y, z: r.src.z }; if (r.acc > .012 && dt > 0) { r.acc = 0; r.pts.unshift({ ...r.pts[0] }); if (r.pts.length > this.NH) r.pts.pop(); } }
       else { r.dead += dt; if (r.acc > .012) { r.acc = 0; r.pts.pop(); } if (r.pts.length < 2) { r.on = false; continue; } }
@@ -123,7 +125,7 @@ export class VFX {
         for (let e = 0; e < 2; e++) { const v = base + i * 2 + e, m = e ? 1 : -1; P[v * 3] = p.x + sx * m; P[v * 3 + 1] = p.y + sy * m; P[v * 3 + 2] = p.z + sz * m; C[v * 4] = r.c[0]; C[v * 4 + 1] = r.c[1]; C[v * 4 + 2] = r.c[2]; C[v * 4 + 3] = k + r.kind; this.rw.array[v] = wd; }
       }
     }
-    if (any) this.rp.needsUpdate = this.rc.needsUpdate = this.rw.needsUpdate = true;
+    if (any) { for (const [q, n] of [[this.rp, 3], [this.rc, 4], [this.rw, 1]]) { q.addUpdateRange(lo * n, (hi - lo) * n); q.needsUpdate = true; } }
   }
   clear() { this.bursts.live.length = this.blaze.live.length = this.bolts.live.length = 0; this.meteors.length = this.lances.length = 0; for (let i = 0; i < this.NC; i++) this.cry.a[i * 16 + 12] = -99; this.cry.buf.clearUpdateRanges(); this.cry.dirty = true; this.items.length = this.sprites.length = this.waves.length = 0; for (const r of this.ribbons) { r.on = false; r.src = null; } }
 }

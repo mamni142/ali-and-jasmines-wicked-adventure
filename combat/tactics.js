@@ -25,6 +25,7 @@ export class Tactics {
   }
   /** Is a blow about to land right here? */
   threat(x, z) {
+    if (this.foes.guard.threat(x, z, JUST)) return true;
     for (const e of this.foes.list) { if (e.dead || e.boss) continue; const left = e.state === 'wind' ? e.K.wind - e.t : e.state === 'strike' && e.t < .05 ? 0 : 9; if (left > JUST) continue; const dx = x - e.x, dz = z - e.z, d = Math.hypot(dx, dz); if (e.kind === 'capling' && d < 2.7 && Math.abs(angDiff(Math.atan2(e.az, e.ax), Math.atan2(dz, dx))) < 1) return true; if (e.kind === 'mossback' && Math.hypot(dx - e.ax * 1.5, dz - e.az * 1.5) < 3) return true; if (e.kind === 'acolyte') { const al = dx * e.ax + dz * e.az; if (al > 0 && al < 9 && Math.abs(dx * e.az - dz * e.ax) < .8) return true; } }
     for (const p of this.g.spells.proj) if (p.foe && !p.dead) { const dx = x - p.x, dz = z - p.z, al = dx * p.dx + dz * p.dz; if (al > -.3 && al < p.sp * JUST && Math.abs(dx * p.dz - dz * p.dx) < .9) return true; } return false;
   }
