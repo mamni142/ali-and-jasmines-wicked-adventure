@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Ali and Jasmine's Wicked Adventure</title>
+<meta name="claude:search" content="Ali and Jasmine's Wicked Adventure is a top-down action roguelike game played in the browser. You play as Ali the wizard or Jasmine the witch in a twilight autumn clearing, switching between fire, lightning, frost and arcane spells to set off elemental reactions, survive nights of enemies, draft relic cards and beat the Hollow Stag. Foes and hidden chests drop hats, cloaks, staffs, boots, amulets and rings in five tiers to wear, compare and trade in town. Painted storybook diorama look, in the vein of Wizard of Legend, Hades and Cult of the Lamb.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="hero-models" content="">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alegreya+Sans:wght@500;700&family=Grenze+Gotisch:wght@600;700&display=swap">
+<link rel="stylesheet" href="ui/style.css">
+<link rel="stylesheet" href="ui/hud.css">
+<link rel="stylesheet" href="ui/inventory.css">
+<link rel="stylesheet" href="ui/talentTree.css">
+<script type="importmap">{"imports":{"three":"./vendor/three.webgpu.js","three/webgpu":"./vendor/three.webgpu.js","three/tsl":"./vendor/three.tsl.js"}}</script>
+</head>
+<body class="load">
+<canvas id="view" tabindex="0" aria-label="Game view"></canvas>
+<div id="toast" role="status"></div>
+<div id="hud">
+  <div id="loot" aria-hidden="true"></div>
+  <div id="float" aria-hidden="true"></div>
+  <div id="quest" class="shadow"><h2 id="qh"></h2><p id="qp"></p><div id="pips"></div><div id="relics"></div></div>
+  <div id="boss" class="shadow"><h3>The Hollow Stag</h3><div class="bar"><i class="lag" id="blag"></i><i id="bfill"></i></div><div class="bar" id="bpoise"><i></i></div></div>
+  <div id="mapbox"><canvas id="map"></canvas><p id="fps" class="shadow"></p><div id="purse"><i>New</i><span></span><kbd>I</kbd></div></div>
+  <div id="found" role="status"></div>
+  <div id="banner" class="shadow"></div>
+  <div id="say"></div>
+  <div id="act"><kbd>E</kbd><span></span></div>
+  <div id="talk" role="dialog" aria-live="polite"><h3></h3><small></small><p></p><b></b></div>
+  <div id="atlas"><canvas width="1180" height="1180"></canvas><p><kbd>Tab</kbd>Close the map</p></div>
+  <div id="dock"><div class="orb" id="life" title="Health"><canvas></canvas><span id="htxt"></span><small id="ward"></small></div><div id="mid"><div id="row"></div><div id="slots"></div></div><div class="orb" id="mana" title="Signature Charge"><canvas></canvas><span id="ctxt"></span><svg viewBox="0 0 160 160" aria-hidden="true"><path class="c0" pathLength="100" d="M41.5 128.4A63.5 63.5 0 1 1 118.5 128.4"/><path class="c1" pathLength="100" d="M41.5 128.4A63.5 63.5 0 1 1 118.5 128.4"/><path class="c2" pathLength="100" d="M41.5 128.4A63.5 63.5 0 1 1 118.5 128.4"/><path class="c3" pathLength="100" d="M41.5 128.4A63.5 63.5 0 1 1 118.5 128.4"/></svg><canvas id="flow"></canvas></div></div>
+  <div id="xp"><b></b><div><i></i><em></em></div><span></span></div>
+</div>
+<section class="sheet" id="load"><h1><small>Ali and Jasmine's </small>Wicked Adventure</h1><p id="ltxt">Lighting the lanterns</p><div class="bar"><i id="lbar"></i></div></section>
+<section class="sheet" id="title">
+  <h1><small>Ali and Jasmine's</small><span>Wicked Adventure</span></h1>
+  <button id="wake" type="button">Press Any Key to Begin</button>
+  <nav aria-label="Main menu"><div id="heroes" role="radiogroup" aria-label="Choose your hero"><button role="radio" data-h="0"><b>Ali</b><span>The wizard</span></button><button role="radio" data-h="1"><b>Jasmine</b><span>The witch</span></button></div><button class="cta" id="play">Enter the Clearing</button><p class="shadow" id="best"></p></nav>
+  <div class="keys shadow"><span><kbd>WASD</kbd>Move</span><span><kbd>LMB</kbd>Primary</span><span><kbd>RMB</kbd>Signature</span><span><kbd>Space</kbd>Dash</span><span><kbd>Q</kbd>Ultimate</span><span><kbd>1</kbd>to <kbd>4</kbd>Elements</span><span><kbd>E</kbd>Interact</span><span><kbd>I</kbd>Bag</span><span><kbd>K</kbd>Talents</span><span><kbd>Tab</kbd>Map</span><span><kbd>Esc</kbd>Pause</span><span><kbd>M</kbd>Mute</span></div>
+</section>
+<section id="tree" aria-label="Talents"></section>
+<section id="bag" aria-label="Character and bag"></section>
+<div id="tip" role="tooltip"></div><div id="held" aria-hidden="true"></div>
+<section class="sheet" id="draft"><h2>Choose a relic</h2><p>It stays with you until dawn.</p><div id="cards"></div></section>
+<section class="sheet" id="pause"><h2>Paused</h2><p>Mix elements: hit a foe with one, then another, to set off a reaction.</p><button class="cta" id="resume">Resume</button><button class="link" id="quit">Abandon this run</button></section>
+<section class="sheet" id="dead"><h2>The lanterns gutter out</h2><p id="dtxt"></p><div id="stats"></div><button class="cta" id="again">Wake in Askhögen Haven</button></section>
+<script type="module" src="main.js"></script>
+</body>
+</html>

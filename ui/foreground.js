@@ -1,0 +1,44 @@
+// Title screen only: things too close to the lens to be sharp (autumn boughs, ferns, passing leaves) and slanting light behind the fire.
+import * as THREE from 'three/webgpu';
+import { Fn, attribute, varying, texture, uniform, cameraWorldMatrix, positionGeometry, vec2, vec3, vec4, float, sin, cos, fract, smoothstep, abs, mix } from 'three/tsl';
+import { U, nz, PREMULT } from '../engine/shaders.js';
+import { instanced } from '../engine/vfx.js';
+import { rng, TAU } from '../engine/util.js';
+
+/** Painted sharp, then thrown out of focus once, in the canvas. */
+function soft(w, h, blur, paint) {
+  const a = document.createElement('canvas'), b = document.createElement('canvas'); a.width = b.width = w; a.height = b.height = h; paint(a.getContext('2d')); const g = b.getContext('2d');
+  if ('filter' in g) { g.filter = `blur(${blur}px)`; g.drawImage(a, 0, 0); } else { const s = document.createElement('canvas'), q = blur * .9; s.width = w / q; s.height = h / q; const c = s.getContext('2d'); c.imageSmoothingQuality = 'high'; c.drawImage(a, 0, 0, s.width, s.height); g.imageSmoothingQuality = 'high'; g.drawImage(s, 0, 0, w, h); }
+  const t = new THREE.CanvasTexture(b); t.colorSpace = THREE.SRGBColorSpace; t.generateMipmaps = false; t.minFilter = THREE.LinearFilter; return t;
+}
+const leaf = (g, x, y, r, a, c0, c1) => { g.save(); g.translate(x, y); g.rotate(a); const k = g.createLinearGradient(-r, -r, r, r); k.addColorStop(0, c0); k.addColorStop(1, c1); g.fillStyle = k; g.beginPath(); for (let i = 0; i <= 10; i++) { const q = i / 10 * TAU, m = r * (i % 2 ? .46 : 1) * (i === 5 ? 1.2 : 1); g[i ? 'lineTo' : 'moveTo'](Math.cos(q) * m, Math.sin(q) * m * .86); } g.fill(); g.restore(); };
+const HUES = [['#ffac4a', '#a8330e'], ['#ff7a36', '#7c1a10'], ['#e8432c', '#5a0f14'], ['#ffc862', '#b2560f']];
+function bough(seed) {
+  return soft(1024, 640, 7, g => { const R = rng(seed); g.lineCap = 'round'; const twig = (x, y, a, l, w, d) => { const pts = [[x, y]]; for (let i = 0; i < 7; i++) { a += (R() - .5) * .42 + .035; x += Math.cos(a) * l / 7; y += Math.sin(a) * l / 7; pts.push([x, y]); } g.strokeStyle = '#1c0f12'; pts.forEach((p, i) => { if (!i) return; g.lineWidth = w * (1 - i / 9); g.beginPath(); g.moveTo(...pts[i - 1]); g.lineTo(...p); g.stroke(); if (d && i > 1 && R() < .75) twig(p[0], p[1], a + (R() < .5 ? -1 : 1) * (.5 + R() * .5), l * .42, w * .45, d - 1); }); for (const p of pts.slice(d ? 3 : 1)) for (let i = 0; i < (d ? 2 : 3); i++) leaf(g, p[0] + (R() - .5) * 74, p[1] + (R() - .3) * 70, 20 + R() * 22, R() * TAU, ...HUES[R() * 4 | 0]); }; twig(1010, 40, Math.PI - .32, 800, 30, 2); twig(1010, 190, Math.PI - .1, 460, 20, 1); });
+}
+function fern() { return soft(1100, 640, 8, g => { const R = rng(5); for (let f = 0; f < 9; f++) { let a = -Math.PI / 2 + (f - 4) * .27 + (R() - .5) * .1, x = 550 + (f - 4) * 12, y = 640; const L = 400 + R() * 90, dir = Math.sign(f - 4) || 1; for (let i = 0; i < 26; i++) { const t = i / 26; a += dir * .03 * (1 + t); x += Math.cos(a) * L / 26; y += Math.sin(a) * L / 26; const l = 74 * Math.sin(Math.min(1, t * 1.5 + .22) * Math.PI * .62) * (1 - t * .72), k = g.createLinearGradient(x, y - 40, x, y + 40); k.addColorStop(0, '#37573c'); k.addColorStop(1, '#0c1a18'); g.fillStyle = k; for (const s of [-1, 1]) { g.save(); g.translate(x, y); g.rotate(a + s * 1.15); g.beginPath(); g.ellipse(l * .5, 0, l * .5, 7.500, 0, 0, TAU); g.fill(); g.restore(); } } } }); }
+
+export class Foreground {
+  constructor(scene) {
+    this.group = new THREE.Group(); this.group.visible = false; scene.add(this.group); this.par = uniform(new THREE.Vector2()); this.asp = uniform(1.6); this.fade = uniform(1); const T = U.time, add = (g, m, o) => { const q = new THREE.Mesh(g, m); q.frustumCulled = false; q.renderOrder = o; this.group.add(q); };
+    // A card pinned to a corner of the frame. at: frame coordinates of its anchor, size in half heights, pin: which part of the card sits there
+    const card = (map, at, size, pin, dim, sway, depth, flip = 1) => { const m = new THREE.MeshBasicNodeMaterial(PREMULT), g = positionGeometry, hh = depth * .268, q = g.xy.sub(vec2(...pin)), an = sin(T.mul(.55).add(sway * 30)).mul(sway).add(sin(T.mul(1.37)).mul(sway * .35)), r = vec2(q.x.mul(size[0]).mul(cos(an)).sub(q.y.mul(size[1]).mul(sin(an))), q.x.mul(size[0]).mul(sin(an)).add(q.y.mul(size[1]).mul(cos(an)))); m.positionNode = cameraWorldMatrix.mul(vec4(vec3(this.asp.mul(at[0]).add(r.x).add(this.par.x), r.y.add(at[1]).add(this.par.y), 0).mul(hh).sub(vec3(0, 0, depth)), 1)).xyz; const t = texture(map, varying(vec2(g.x.mul(flip).add(.5), g.y.add(.5)))); m.colorNode = vec4(t.rgb.mul(dim).mul(t.a), t.a).mul(this.fade); add(new THREE.PlaneGeometry(1, 1), m, 9); };
+    const b = bough(11); card(b, [1.2, 1.36], [1.7, 1.06], [.5, .5], .5, .022, 4.5); card(bough(29), [-.32, 1.34], [1.5, .94], [.5, .5], .3, .03, 4.8); const f = fern(); card(f, [.42, -1.3], [1.6, .96], [0, -.5], .42, .02, 4.4); card(f, [1.02, -1.22], [2.1, 1.2], [0, -.5], .36, .016, 4.3, -1);
+    { // leaves that drift past the lens
+      const I = instanced(new THREE.PlaneGeometry(1, 1), 16, 4), R = rng(3); for (let i = 0; i < 16; i++) I.a.set([R(), R(), R(), R()], i * 4); const a = attribute('i0', 'vec4'), g = positionGeometry, map = soft(128, 128, 5, c => leaf(c, 64, 64, 42, .4, '#ff9a3e', '#b02a10')), m = new THREE.MeshBasicNodeMaterial({ ...PREMULT, side: THREE.DoubleSide }), depth = a.z.mul(1.3).add(4.3), hh = depth.mul(.268), t = fract(T.mul(a.w.mul(.035).add(.045)).add(a.x)), an = T.mul(a.y.add(.5)).add(a.w.mul(20)), s = a.y.mul(.05).add(.085), x = a.y.mul(2.6).sub(1.1).sub(t.mul(.7)).add(sin(T.mul(.9).add(a.x.mul(30))).mul(.09)).mul(this.asp), y = float(1.25).sub(t.mul(2.5)), q = vec2(g.x.mul(cos(an)).sub(g.y.mul(sin(an))), g.x.mul(sin(an)).add(g.y.mul(cos(an))).mul(sin(an.mul(1.7)).mul(.4).add(.6))).mul(s);
+      m.positionNode = cameraWorldMatrix.mul(vec4(vec3(x.add(this.par.x.mul(1.3)), y.add(this.par.y.mul(1.3)), 0).mul(hh).add(vec3(q, 0)).sub(vec3(0, 0, depth)), 1)).xyz; const p = texture(map, varying(g.xy.add(.5))); m.colorNode = vec4(p.rgb.mul(varying(mix(vec3(.75, .5, .4), vec3(.75, .28, .22), a.w))).mul(p.a), p.a).mul(.85).mul(this.fade); add(I.g, m, 10);
+    }
+    { // leaves lifted off the stones when a gust goes through: each runs its flight once per gust
+      this.blow = uniform(1); const n = 54, I = instanced(new THREE.PlaneGeometry(1, 1), n, 8), R = rng(17); for (let i = 0; i < n; i++) { const an = R() * TAU, q = 1.2 + Math.sqrt(R()) * 6; I.a.set([Math.cos(an) * q - 1.5, Math.sin(an) * q * .8 - 1, R(), R(), 3 + R() * 5, .5 + R() * 1.9, R(), .1 + R() * .07], i * 8); }
+      const a = attribute('i0', 'vec4'), b = attribute('i1', 'vec4'), g = positionGeometry, m = new THREE.MeshBasicNodeMaterial({ ...PREMULT, side: THREE.DoubleSide }), t = this.blow.mul(1.5).sub(a.z.mul(.5)).clamp(0, 1), e = t.mul(t.mul(-.5).add(1.5)), an = t.mul(a.w.mul(9).add(7)).add(a.z.mul(20)), r = sin(t.mul(3.1416)).mul(.7), size = b.w.mul(smoothstep(0, .05, t)).mul(smoothstep(1, .92, t));
+      const q = vec2(g.x.mul(cos(an)).sub(g.y.mul(sin(an))), g.x.mul(sin(an)).add(g.y.mul(cos(an)))).mul(size), tilt = an.mul(1.3); m.positionNode = vec3(a.x.add(e.mul(b.x)).add(cos(an).mul(r)).add(q.x), float(.05).add(sin(t.mul(3.1416)).mul(b.y)).add(q.y.mul(sin(tilt)).abs()), a.y.add(e.mul(b.z.sub(.5)).mul(2.5)).add(sin(an).mul(r)).add(q.y.mul(cos(tilt))));
+      const p = texture(soft(128, 128, 1, c => leaf(c, 64, 64, 52, .4, '#ff9a3e', '#c23a12')), varying(g.xy.add(.5))); m.colorNode = vec4(p.rgb.mul(varying(mix(vec3(.95, .6, .35), vec3(.85, .28, .2), b.z))).mul(p.a), p.a).mul(.95).mul(this.fade); add(I.g, m, 4);
+    }
+    { // slanting light between the trunks
+      const L = [[2.2, -11, 2.6, .9], [-3.4, -9, 1.7, .7], [6.4, -9.5, 2, .8], [-7.5, -12, 2.4, .6]], I = instanced(new THREE.PlaneGeometry(1, 1, 1, 1), L.length, 4); L.forEach((l, i) => I.a.set(l, i * 4)); const a = attribute('i0', 'vec4'), g = positionGeometry, m = new THREE.MeshBasicNodeMaterial({ ...PREMULT, side: THREE.DoubleSide }), v = g.y.add(.5); m.positionNode = vec3(a.x.add(g.x.mul(a.z).mul(v.mul(-.35).add(1.2))).sub(v.mul(5.2)), v.mul(9.5).sub(.2), a.y);
+      const G = varying(vec2(g.x, v)), A = varying(a); m.colorNode = Fn(() => { const n = nz(vec2(G.x.mul(.55).add(A.x), G.y.mul(.05).add(T.mul(.012)))).r, e = smoothstep(.5, .1, abs(G.x)).mul(smoothstep(0, .22, G.y)).mul(smoothstep(1, .55, G.y)), k = e.mul(smoothstep(.25, .75, n)).mul(A.w).mul(sin(T.mul(.3).add(A.x)).mul(.15).add(.85)); return vec4(mix(vec3(.95, .55, .3), vec3(.5, .4, .95), G.y).mul(k).mul(.3).mul(this.fade), 0); })(); add(I.g, m, 4);
+    }
+  }
+  /** mx, my: pointer, -0.5..0.5 */
+  update(on, aspect, mx, my, k, blow) { this.blow.value = blow; this.group.visible = on || k > .01; this.asp.value = aspect; this.fade.value = on ? 1 : k * k; this.par.value.set(-mx * .2, my * .13); }
+}

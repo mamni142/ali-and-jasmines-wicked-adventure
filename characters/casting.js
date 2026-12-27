@@ -1,0 +1,70 @@
+// Staff choreography. One cast is one wave through the body: hips lead, spine follows .03 s later, then the hand, then the staff.
+// Hand and staff are placed in space (two-bone arm solve), so the crystal really points at the target when the spell leaves it.
+import * as THREE from 'three/webgpu';
+import { texture, uniform, uv, vec4 } from 'three/tsl';
+import { TAU, clamp, lerp } from '../engine/util.js';
+import { place } from './locomotion.js';
+import { PREMULT } from '../engine/shaders.js';
+
+const out3 = t => 1 - (1 - t) ** 3, io2 = t => t < .5 ? 2 * t * t : 1 - 2 * (1 - t) ** 2;
+/** draw, sweep, how long the finished gesture is held before it settles. [drawn, released] per channel:
+ *  hy by body turn · ln lean · hz hy shift of the hips · a r y hand (angle from the aim line, reach, height over the chest) · p t staff heading and tilt from upright
+ *  lx lz le free arm · g second hand on the staff · f staff heel to the floor */
+const CASTS = [
+  { D: .11, W: .13, H: .05, k: { ht: [-.3, .26], bt: [-.46, .3], ln: [-.09, .17], hz: [-.05, .11], hy: [-.03, -.085], a: [-1.75, -.12], r: [.43, .46], y: [.14, .02], p: [-2.15, 0], t: [.72, 1.32], lx: [-.95, .8], lz: [.55, 1], le: [-.45, -.32], g: [0, 0], f: [0, 0] } },
+  { D: .11, W: .13, H: .05, k: { ht: [.26, -.24], bt: [.42, -.34], ln: [-.07, .16], hz: [-.04, .11], hy: [-.03, -.08], a: [.62, -.42], r: [.36, .47], y: [.16, .03], p: [1.75, 0], t: [.7, 1.32], lx: [.5, -.35], lz: [.95, 1.15], le: [-.5, -.4], g: [0, 0], f: [0, 0] } },
+  { D: .11, W: .13, H: .17, k: { ht: [-.1, .06], bt: [-.12, .06], ln: [-.17, .2], hz: [-.05, .06], hy: [.035, -.15], a: [-.16, -.16], r: [.45, .46], y: [.36, -.2], p: [0, 0], t: [.02, .05], lx: [-2, -1], lz: [.1, .1], le: [-.6, -.9], g: [1, 1], f: [0, 1] } },
+  { D: .19, W: .21, H: .46, k: { ht: [0, 0], bt: [-.1, .04], ln: [.12, -.17], hz: [0, 0], hy: [-.08, 0], a: [-.12, -.14], r: [.4, .38], y: [-.02, .43], p: [0, 0], t: [.12, .02], lx: [-1, -2.4], lz: [.1, .2], le: [-1, -.4], g: [1, 1], f: [0, 0] } },
+  { D: .12, W: .14, H: .1, k: { ht: [-.24, .16], bt: [-.32, .16], ln: [-.17, .25], hz: [-.07, .15], hy: [.02, -.12], a: [-.85, -.14], r: [.36, .46], y: [.32, .02], p: [.55, 0], t: [-.8, 1.36], lx: [-1.8, -1], lz: [.2, .1], le: [-.7, -.8], g: [1, 1], f: [0, 0] } },
+  // The talent spells. 5 both hands to the sky · 6 a thrust · 7 a half circle drawn round the body · 8 staff into the stone · 9 arms wide, then both forward
+  { D: .1, W: .12, H: .62, k: { ht: [.08, 0], bt: [.12, 0], ln: [.2, -.2], hz: [.04, -.03], hy: [-.12, .02], a: [.1, -.1], r: [.42, .34], y: [-.08, .46], p: [0, 0], t: [.35, .05], lx: [-1, -2.6], lz: [.1, .15], le: [-1, -.3], g: [1, 1], f: [0, 0] } },
+  { D: .07, W: .09, H: .16, k: { ht: [-.3, .2], bt: [-.36, .2], ln: [-.16, .28], hz: [-.08, .17], hy: [0, -.13], a: [-.8, -.12], r: [.32, .48], y: [.26, .04], p: [.4, 0], t: [-.6, 1.42], lx: [-1.6, -1], lz: [.2, .1], le: [-.7, -.7], g: [1, 1], f: [0, 0] } },
+  { D: .11, W: .23, H: .5, k: { ht: [-.34, .28], bt: [-.5, .36], ln: [-.05, .1], hz: [-.04, .08], hy: [-.05, -.05], a: [-1.85, .42], r: [.47, .45], y: [.02, .24], p: [-2.1, .5], t: [1.15, .95], lx: [-.5, .7], lz: [.7, 1.25], le: [-.4, -.3], g: [0, 0], f: [0, 0] } },
+  { D: .1, W: .11, H: .3, k: { ht: [-.08, .04], bt: [-.1, .04], ln: [-.18, .22], hz: [-.05, .06], hy: [.05, -.2], a: [-.16, -.16], r: [.45, .46], y: [.38, -.22], p: [0, 0], t: [.02, .04], lx: [-2, -1], lz: [.1, .1], le: [-.6, -.9], g: [1, 1], f: [0, 1] } },
+  { D: .13, W: .12, H: .36, k: { ht: [0, 0], bt: [-.06, .05], ln: [-.2, .24], hz: [-.05, .1], hy: [.05, -.04], a: [-1.5, -.24], r: [.5, .48], y: [.26, .06], p: [-1.5, -.1], t: [.45, 1.25], lx: [-.2, -1.5], lz: [1.6, .18], le: [-.12, -.12], g: [0, 0], f: [0, 0] } }
+];
+/** The older gesture whose cloth, hover and light each one borrows. */
+export const BASE = [0, 1, 2, 3, 4, 5, 4, 2, 2, 3];
+/** Seconds from the button to the spell leaving the crystal. */
+export const REL = CASTS.map(c => c.D + c.W);
+const LEAD = { ht: .075, ln: .075, hz: .075, hy: .075, bt: .045, lx: .03, lz: .03, le: .03 }; // includes what the joint filter eats
+export class Cast {
+  constructor() { this.t = 9; this.w = this.w0 = this.fl = 0; this.kind = 0; this.v = {}; this.v0 = {}; }
+  /** A new gesture grows out of wherever the last one was. */
+  start(kind) { const K = CASTS[kind].k; for (const n in K) this.v0[n] = this.w < .03 ? K[n][0] : this.v[n] ?? K[n][0]; this.w0 = this.w; this.t = 0; this.kind = kind; }
+  stop() { this.t = 9; }
+  step(dt) {
+    if (this.t > 5) { this.w *= Math.exp(-14 * dt); if (this.w < .004) this.w = 0; this.fl *= Math.exp(-9 * dt); return; }
+    const { D, W, H, k } = CASTS[this.kind], t = this.t += dt, d = out3(clamp(t / D)), q = Math.max(0, t - D - W - H); this.w = q > 0 ? (1 + 9 * q) * Math.exp(-9 * q) : lerp(this.w0, 1, d); // critically damped home
+    for (const n in k) { const T = t + (LEAD[n] || 0), [x, y] = k[n]; this.v[n] = T < D ? lerp(this.v0[n], x, out3(T / D)) : x + (y - x) * io2(clamp((T - D) / (W * 1.25))) * 1.087; } // passes the target on the release and glides a little beyond
+    this.fl = t < D + W ? clamp(t / (D + W)) ** 1.5 : Math.exp(-5 * Math.max(0, q)); if (this.w < .004) { this.w = 0; this.t = 9; }
+  }
+}
+
+const E = new THREE.Euler(), a = new THREE.Vector3(), b_ = new THREE.Vector3(), n = new THREE.Vector3(), p = new THREE.Vector3(), Y = new THREE.Vector3(0, 1, 0), C = new THREE.Vector3(), T = new THREE.Vector3(), M1 = new THREE.Matrix4(), M2 = new THREE.Matrix4(), q0 = new THREE.Quaternion(), q1 = new THREE.Quaternion(), pq = new THREE.Quaternion();
+const L1 = .25, L2 = .292, rot = (o, q, w) => { q0.setFromEuler(E.set(o.rx, o.ry, o.rz, 'YXZ')).slerp(q, w); E.setFromQuaternion(q0, 'YXZ'); o.rx = E.x; o.ry = E.y; o.rz = E.z; };
+/** Two-bone arm: hand to `t` (rig space), elbow low and outside. */
+export function reach(pose, side, t, w) {
+  const B = pose.rig.bone, s = side === 'L' ? 1 : -1, body = pose.w[B.body], at = pose.rig.parts[B['arm' + side]].at; p.set(at[0], at[1], at[2]).applyMatrix4(body); pq.setFromRotationMatrix(M1.extractRotation(body)).invert(); p.subVectors(t, p).applyQuaternion(pq);
+  let d = p.length(); const max = (L1 + L2) * .985; if (d > max) { p.multiplyScalar(max / d); d = max; } if (d < .14) d = .14; const e = Math.acos(clamp((d * d - L1 * L1 - L2 * L2) / (2 * L1 * L2), -1, 1));
+  const basis = (m, x, pole) => { a.copy(x).normalize(); b_.copy(pole).addScaledVector(a, -pole.dot(a)).normalize(); n.crossVectors(a, b_); return m.makeBasis(a, b_, n); }; basis(M1, p, T.set(s * .6, -1, -.4)); basis(M2, p.set(0, -L1 - L2 * Math.cos(e), L2 * Math.sin(e)), T.set(0, -1, 0)); q1.setFromRotationMatrix(M1.multiply(M2.transpose()));
+  rot(pose.b['arm' + side], q1, w); q1.setFromAxisAngle(a.set(1, 0, 0), -e); rot(pose.b['fore' + side], q1, w); place(pose, 'arm' + side); place(pose, 'fore' + side);
+}
+/** Turn the staff in the right hand to point along `dir` (rig space). */
+export function turnStaff(pose, dir, w) { pq.setFromRotationMatrix(M1.extractRotation(pose.w[pose.rig.bone.foreR])).invert(); q1.setFromUnitVectors(Y, dir).premultiply(pq); rot(pose.b.staff, q1, w); }
+const hand = new THREE.Vector3();
+/** rel: where the target is, seen from the body. */
+export function wield(pose, c, rel) {
+  const w = c.w, v = c.v; if (w < .002 || v.a === undefined) return; const W = m => pose.w[pose.rig.bone[m]]; place(pose, 'hips'); place(pose, 'body'); C.set(0, .3, 0).applyMatrix4(W('body')); const A = rel + v.a, f = clamp(v.f); hand.set(C.x + Math.sin(A) * v.r, C.y + v.y, C.z + Math.cos(A) * v.r); hand.y = lerp(hand.y, .745, f); reach(pose, 'R', hand, w);
+  const P = rel + v.p, s = Math.sin(v.t); a.set(s * Math.sin(P), Math.cos(v.t), s * Math.cos(P)); pq.setFromRotationMatrix(M1.extractRotation(W('foreR'))).invert(); q1.setFromUnitVectors(Y, a).premultiply(pq); rot(pose.b.staff, q1, w); const g = clamp(v.g) * w; if (g > .01) { place(pose, 'staff'); hand.set(0, c.kind === 4 || c.kind === 6 ? -.2 : .17, 0).applyMatrix4(W('staff')); reach(pose, 'L', hand, g); }
+}
+
+/** A small ring of runes that turns round the crystal while it is being filled. */
+export class RuneRing {
+  constructor(scene) {
+    const c = document.createElement('canvas'); c.width = c.height = 256; const g = c.getContext('2d'); g.translate(128, 128); g.strokeStyle = g.fillStyle = '#fff'; g.lineCap = 'round'; g.shadowColor = '#fff'; g.shadowBlur = 7; const ring = (r, w) => { g.lineWidth = w; g.beginPath(); g.arc(0, 0, r, 0, TAU); g.stroke(); }; ring(112, 3.500); ring(78, 2); g.lineWidth = 3.500; const R = [[[0, -11, 0, 11], [0, -11, 7, -4], [0, -2, 7, 5]], [[-6, -11, -6, 11], [-6, 0, 6, -10], [-6, 0, 6, 10]], [[0, -11, 0, 11], [-7, -4, 7, 4]], [[-6, 11, 0, -11], [0, -11, 6, 11], [-3, 2, 3, 2]], [[-5, -11, -5, 11], [-5, -11, 6, -5], [6, -5, -5, 0]]];
+    for (let i = 0; i < 10; i++) { g.save(); g.rotate(i / 10 * TAU); g.translate(0, -95); for (const [x, y, X, Z] of R[i % 5]) { g.beginPath(); g.moveTo(x, y); g.lineTo(X, Z); g.stroke(); } g.restore(); } for (let i = 0; i < 5; i++) { const q = i / 5 * TAU; g.beginPath(); g.arc(Math.cos(q) * 112, Math.sin(q) * 112, 6, 0, TAU); g.fill(); }
+    const t = new THREE.CanvasTexture(c), m = new THREE.MeshBasicNodeMaterial({ ...PREMULT, side: THREE.DoubleSide }); this.c = uniform(new THREE.Color()); m.colorNode = vec4(texture(t, uv()).a.mul(this.c), 0); this.m = [0, 1].map(() => { const q = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), m); q.frustumCulled = false; q.renderOrder = 6; q.visible = false; scene.add(q); return q; }); this.a = 0;
+  }
+  update(dt, tip, axis, k, color, big) { const on = k > .02; this.a += dt * 7.5; this.c.value.copy(color).multiplyScalar(k * 2.6); this.m.forEach((q, i) => { q.visible = on && (!i || big); if (!q.visible) return; q.position.copy(tip); q.quaternion.setFromUnitVectors(n.set(0, 0, 1), axis).multiply(q0.setFromAxisAngle(n, i ? -this.a * .7 : this.a)); if (i) q.position.addScaledVector(axis, .24); q.scale.setScalar((i ? .5 : .74) * (.55 + .45 * k) * (big ? 1.3 : 1)); }); }
+}

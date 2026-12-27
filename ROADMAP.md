@@ -1,0 +1,22 @@
+# Roadmap: Ali and Jasmine's Wicked Adventure
+Standing rule from the user: never lower the graphics, break or remove anything that exists. One milestone at a time; the user approves before the next. Zero console errors, 60+ fps after each.
+
+1. **Open world** (done): seamless map, Askhögen Haven with three vendors, four biomes, weather, Health and Mana Wells, minimap with fog of war.
+2. **Loot and inventory** (done) `[I]`/`[C]`: five tiers (Common #9ca3af, Uncommon #22c55e, Rare #3b82f6, Epic #a855f7, Legendary #f59e0b with named passives and a golden sky-beam), beams, chimes, drops from foes, chests, breakables and bosses. Paper doll with a live hero (hat/hood, cloak/robe, staff, boots, amulet, 2 rings), stats panel, bag with drag and drop or right-click, comparing tooltips, buying and selling.
+3. **Levels and talents** (done) `[K]`/`[T]`: XP bar, golden level-up pillar, full heal, 3 max health and 1 point per level, top level 30. 27 talents on three paths (`combat/talents.js`), hybrids allowed, points can be taken back. Six spells on `[R]`/`[F]` (`combat/arts.js`): Meteor Shower, Chain Overcharge, Glacial Lance Barrage, Ice Aegis, Twin Singularity, Arcane Blink. Dash is Space or Shift. Saved in `wickwood-talents`.
+4. **Four bosses**: Grimbark the Scorched Elder, Vaelen Storm-Caller, The Frostbound Monarch, Malakor Astral Architect. Three phases (100/65/30 %), clear ground telegraphs, arenas that break, burn, freeze; ornate bar with notches; fountain of gold, XP, high-tier gear.
+
+**Polish between 3 and 4** (done): flagship talent spells, talent window with living skies, character window with pedestal and set tracker; the four elemental countries with real bevelled stones (`world/flagstones.js`), faceted crystals, charred trunks, storm veins, loot beams; warnings on the ground that stop at the full width of the beam (`world.reach`); the astral shrine (`world/orrery.js`), whose light on the stones is `shrineLight` in `engine/shaders.js`, not a lamp.
+
+**World and combat pass** (done, before milestone 4): town square with tiered fountain, market and doves; living water; breakables per country; sculpted rocks; combat with crowd physics, wind-ups and elemental combos. Houses one can walk into (`world/buildings.js`, `keeps.js`, `masonry.js`, `furnish.js`): four castles, tavern, watchtowers and cottages with floors, stairs and roofs that open; guards and a captain in each castle, whose fall lights the rune gate before that country's boss seat. Rune gates with round vortex and floating crystals; tower roofs with battlements, woven banners with a crest per country (axis 33+ in `props.js`), deep windows, gargoyles that spout rain in Stormcrag. The gates lead nowhere yet: that is milestone 4.
+
+## After 1-4: the five-team pass (order: teams 1 and 2, then 3, 4, 5)
+- **Team 1, story**: "The Shattered Astral Seal". From the Haven through four biomes to restore four Elemental Beacons, beat the corrupted bosses, then the Astral Architect. Dialogue cards with portraits, choices and lore; quest log `[J]`/`[L]`; objective tracker; golden compass guidance on the minimap.
+- **Team 2, gear**: equipping changes the real 3D staff, crystal, runes, hat/hood, cloak/robe, mantle in the world and on the paper doll. Staffs: Phoenix Ash (floating ember core), Stormcaller Spire (crackling arcs), Glacial Scepter (orbiting shards), Astral Crescent (levitating void ring). Layered item icons. Set tooltips green/grey. Sets, 2-piece / 4-piece:
+  - Archmage's Solar Regalia: fireballs leave magma trails / 3 fire spells trigger Combustion Avatar (+40 % cast speed, meteor procs).
+  - Stormweaver Vestments: dashing chains lightning / crits summon orbiting Storm Orbs that zap foes.
+  - Frostbound Sovereign's Rimeplate: frost spells give a Glacial Ice Barrier / shattering frozen foes causes a Mini Frost Nova.
+  - Voidwalker Garments: seekers split in two / every 4th spell opens a Rift Singularity and refunds 30 % mana.
+- **Team 3, monsters and bosses**: textures, rim light, locomotion, wind-ups, elemental deaths; no stuck AI, floating feet, stacked spawns or snapping turns. Bosses with multi-joint attacks, sharp telegraphs, camera zoom-out.
+- **Team 4, graphics**: harmony across towns, roads, weather, water and the storybook filter; no seams, blur or light pops.
+- **Team 5, speed and QA (last)**: pooling, no per-frame garbage, culling, 60-120 fps in boss fights with set procs; full bug sweep, vendors, drag and drop, save/load in localStorage, all transitions.
