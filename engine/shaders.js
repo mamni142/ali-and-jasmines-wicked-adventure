@@ -35,6 +35,8 @@ export const U = {
   wet: uniform(0), open: uniform(0), sky: uniform(new THREE.Color(.05, .06, .1)), // rain on the ground, how little leaf there is overhead, what the puddles mirror
   weather: uniform(new THREE.Vector4(0, 0, .3, 0)), // rain, snow, leaves, stars: 0..1
   flash: uniform(0),           // sheet lightning far away, 0..1
+  beam: uniform(new THREE.Vector4(1, .8, .5, 0)), beamAt: uniform(new THREE.Vector2()), // light slanting through the air: colour, strength, and where the picture stands in the world
+  lure: uniformArray([...Array(5)].map(() => new THREE.Vector4(0, 0, 1, 0)), 'vec4'), lureC: uniformArray([...Array(5)].map(() => new THREE.Vector4()), 'vec4'), // the nearest things of magic: x, z, 1/reach and the light they throw on all around them
   gust: uniform(0),            // a passing gust of wind, 0..1
   power: uniform(0)            // plaza rune brightness
 };
@@ -42,17 +44,21 @@ export const U = {
 /** Leafy shade drifting over everything the low sun touches: broad boughs with small moving gaps, projected along the light. */
 /** 1 under the open roof of the house the hero is in: no leaf, drop or firefly belongs there. */
 export const indoors = p => { const q = p.sub(U.house.xy); return step(abs(q.x.mul(U.houseTurn.x).sub(q.y.mul(U.houseTurn.y))), U.house.z.add(.3)).mul(step(abs(q.x.mul(U.houseTurn.y).add(q.y.mul(U.houseTurn.x))), U.house.w.add(.3))).mul(U.houseCut.z); };
-export const canopy = W => mix(shade(W), vec3(1), U.open);
-const shade = W => { const q = W.xz.add(vec2(W.y.mul(.62), W.y.mul(-.42))), t = U.time, sway = vec2(sin(t.mul(.6)).mul(.06), sin(t.mul(.47).add(1)).mul(.05)), a = texture(noiseTex, q.mul(.03).add(vec2(t.mul(.0032), t.mul(.0014)))).r, b = texture(noiseTex, q.add(sway.mul(3)).mul(vec2(.125, .16)).add(vec2(t.mul(.004), 0))).g; return mix(vec3(1.05, 1, .95), mix(vec3(.47, .43, .76), vec3(1.18, 1.09, .94), smoothstep(.44, .58, a.mul(.55).add(b.mul(.45)))), smoothstep(5, 11.5, length(W.xz)).mul(.55).add(.45)); }; // open in the arena, deep around its rim
+export const canopy = W => { const n = drift(W); return mix(shade(W, n), mix(vec3(.6, .6, .92), vec3(1.24, 1.18, 1.1), smoothstep(.41, .6, n.x.mul(.72).add(n.y.mul(.28)))), U.open).mul(lures(W)); };
+/** Wells, seats, lamps and crystals tint whatever stands near them, stone and cloth alike, as real lamps would, at the price of a few additions. */
+const lures = W => { let c = vec3(1); for (let i = 0; i < 5; i++) { const l = U.lure.element(i), k = length(W.xz.sub(l.xy)).mul(l.z).oneMinus().max(0); c = c.add(U.lureC.element(i).xyz.mul(k.mul(k)).mul(W.y.mul(-.16).add(1).max(.25))); } return c; };
+/** Broad and fine leaf shade, sliding slowly; under open sky the same drift is cloud over the moon. */
+const drift = W => { const q = W.xz.add(vec2(W.y.mul(.62), W.y.mul(-.42))), t = U.time, sway = vec2(sin(t.mul(.6)).mul(.06), sin(t.mul(.47).add(1)).mul(.05)); return vec2(texture(noiseTex, q.mul(.03).add(vec2(t.mul(.0032), t.mul(.0014)))).r, texture(noiseTex, q.add(sway.mul(3)).mul(vec2(.125, .16)).add(vec2(t.mul(.004), 0))).g); };
+const shade = (W, n) => { return mix(vec3(1.05, 1, .95), mix(vec3(.42, .39, .76), vec3(1.3, 1.15, .92), smoothstep(.44, .58, n.x.mul(.55).add(n.y.mul(.45)))), smoothstep(5, 11.5, length(W.xz)).mul(.55).add(.45)); }; // open in the arena, deep around its rim
 /** One wind for everything that grows: broad waves rolling over the clearing along U.windDir, 0 in the lull and 1 on the crest. */
 export const windAt = xz => { const T = U.time, D = U.windDir, q = dot(xz, D), k = texture(noiseTex, xz.mul(.0165).sub(D.mul(T.mul(.017)))).level(float(0)), n = k.r, m = k.g; return smoothstep(.25, 1, sin(q.mul(.46).sub(T.mul(2)).add(n.mul(6.5))).mul(.5).add(.5)).mul(smoothstep(.34, .6, m)); };
 export const PREMULT = { transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendEquation: THREE.AddEquation, fog: false, toneMapped: true };
 
 /** The star in the astral shrine, and what its violet and gold light adds to stone of colour `c` with normal `n`. */
-export const SHRINE = { x: 80, y: 3.32, z: 27.4 };
+export const SHRINE = { x: 120, y: 3.32, z: 45.4 };
 const astralLight = (W, n, c) => { const D = vec3(SHRINE.x, SHRINE.y, SHRINE.z).sub(W), d = length(D), k = smoothstep(9.5, 1, d).pow(2).mul(dot(n, D.div(d)).max(0).mul(.85).add(.15)).mul(sin(U.time.mul(1.9)).mul(.14).add(.95)), g = sin(atan(D.z, D.x).mul(3).add(U.time.mul(.4))).mul(.5).add(.5).mul(smoothstep(1.5, 5, d)); return mix(vec3(.62, .26, 1.5), vec3(1.5, .85, .32), g.mul(.75)).mul(c.add(.018)).mul(k).mul(1.9); };
 /** The star over the town's fountain, and what its light does through moving water: a net of cyan and gold wandering over the stones round it. */
-export const FOUNT = { x: 0, y: 4.08, z: 57 };
+export const FOUNT = { x: 0, y: 4.08, z: 85.5 };
 const fountLight = Fn(([W, n, c]) => { const o = vec3(0).toVar(), D = vec3(FOUNT.x, 2.2, FOUNT.z).sub(W).toVar(), d = length(D).toVar(); If(d.lessThan(8), () => {
   const T = U.time, q = W.xz.add(n.xz.mul(W.y.mul(.8))).mul(.16).toVar(), a = texture(noiseTex, q.add(vec2(T.mul(.012), T.mul(-.009)))).level(float(0)).r, b = texture(noiseTex, q.mul(1.23).add(vec2(T.mul(-.011), T.mul(.013))).add(.37)).level(float(0)).g, web = smoothstep(.075, 0, abs(a.sub(b))).pow(1.5), k = smoothstep(8, 1.5, d).pow(2), f = dot(n, D.div(d)).max(0).mul(.7).add(.3), g = sin(atan(D.z, D.x).mul(2).add(T.mul(.35))).mul(.5).add(.5).mul(.6);
   o.assign(mix(vec3(.08, .8, 1.35), vec3(1.5, .95, .35), g).mul(c.add(.012)).mul(k).mul(f).mul(web.mul(2.6).add(.55))); }); return o; });

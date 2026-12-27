@@ -2,7 +2,7 @@
 import * as THREE from 'three/webgpu';
 import { M, V, rock, slab, tube, PropBatch } from './props.js';
 import { rng, rand, TAU, smooth, clamp } from '../engine/util.js';
-import { walk, roadAt, biomeAt, isle, HEARTS, TOWN, Grid } from './worldMap.js';
+import { SIZE, SIGHTS, walk, roadAt, biomeAt, isle, HEARTS, TOWN, Grid } from './worldMap.js';
 import { stoneKind, FIRE } from './flagstones.js';
 import { WELLS } from './wells.js';
 const { sin, cos, PI, hypot, abs, sqrt } = Math, OAK = 0x4a3020, WOOD = 0x7d5433, IRON = 0x34333f, STEEL = 0x6a6c7c, GOLD = 0xd09a3a, COPPER = 0xb8693a, X1 = V(1, 0, 0), Y1 = V(0, 1, 0), Z1 = V(0, 0, 1);
@@ -93,7 +93,7 @@ export class Breakables {
   place(to) {
     const R = rng(4242); for (const [k, x, z, a] of HOME) this.put(k, x, z, a ?? R() * TAU, .9 + R() * .22); for (const [k, x, z] of SQUARE) this.put(k, TOWN.x + x, TOWN.z + z, R() * TAU, .88 + R() * .2); for (const [k, x, z, a] of [['firewood', -13.2, 1.7, .5], ['cairn', 13.4, 6.4, 0], ['cairn', -9.2, -10.6, 0]]) if (to.free(x, z, 1)) this.fixed(k, x, z, a, .9, to);
     const camps = [], n = {}, open = (x, z, r) => walk(x, z) < -r - .3 && roadAt(x, z) > 2.2 + r && !isle(x, z) && to.free(x, z, r + .15) && this.list.every(u => hypot(u.x - x, u.z - z) > u.r + r + .06) && this.decor.every(q => hypot(q[0] - x, q[1] - z) > q[2] + r + .1);
-    for (let i = 0; i < 30000 && camps.length < 64; i++) { const x = (R() - .5) * 204, z = (R() - .5) * 204, land = landOf(x, z); if ((n[land] || 0) >= (land === 'home' ? 16 : 12) || hypot(x, z) < 27 || hypot(x - TOWN.x, z - TOWN.z) < TOWN.r + 3 || roadAt(x, z) > 11 || !open(x, z, 1) || HEARTS.some(h => hypot(x - h.x, z - h.z) < 7.5) || WELLS.some(w => hypot(x - w.x, z - w.z) < 4) || camps.some(c => hypot(c[0] - x, c[1] - z) < 9.5)) continue;
+    for (let i = 0; i < 60000 && camps.length < 128; i++) { const x = (R() - .5) * (SIZE - 16), z = (R() - .5) * (SIZE - 16); if (walk(x, z) > -1.3) continue; const land = landOf(x, z); if ((n[land] || 0) >= (land === 'home' ? 32 : 24) || hypot(x, z) < 27 || hypot(x - TOWN.x, z - TOWN.z) < TOWN.r + 3 || roadAt(x, z) > 11 || !open(x, z, 1) || HEARTS.some(h => hypot(x - h.x, z - h.z) < 12.5) || WELLS.some(w => hypot(x - w.x, z - w.z) < 4) || SIGHTS.some(s => hypot(x - s.x, z - s.z) < s.r) || camps.some(c => hypot(c[0] - x, c[1] - z) < 9.5)) continue;
       const S = SETS[land], c = n[land] = (n[land] || 0) + 1; camps.push([x, z]); if (c % 4) this.fixed(S[1][c % S[1].length], x, z, (R() - .5) * 1.3, .92 + R() * .2, to); const m = 2 + (R() * 3 | 0), a0 = R() * TAU; for (let k = 0, t = 0; k < m && t < 40; t++) { const a = a0 + t * .9 + R() * .4, d = (c % 4 ? 1 : .2) + R() * .75, kind = S[0][(k + c + (R() * 2 | 0)) % S[0].length], s = .84 + R() * .3, X = x + cos(a) * d, Z = z + sin(a) * d; if (!open(X, Z, KINDS[kind].r * s)) continue; this.put(kind, X, Z, /chest|tablet/.test(kind) ? (R() - .5) * 1.2 : R() * TAU, s); k++; } }
     this.camps = camps; return this;
   }

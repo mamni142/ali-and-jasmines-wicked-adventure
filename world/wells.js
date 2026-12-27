@@ -5,7 +5,10 @@ import { U, noiseTex, PREMULT, FOUNT } from '../engine/shaders.js';
 import { instanced, G, S } from '../engine/vfx.js';
 import { abs, dot, normalize } from 'three/tsl';
 import { TAU, rand, damp } from '../engine/util.js';
-export const WELLS = [[-3.6, 38.5, 0], [4.6, 38.5, 1], [-45.4, -12.6, 0], [-38.6, -12.6, 1], [38.6, -8.6, 0], [45.2, -8.6, 1], [-64.5, 26, 0], [-67.6, 19.4, 1], [-45.2, -65.1, 0], [-51.8, -62.3, 1], [57.2, -60.4, 0], [50.8, -63.6, 1], [67.3, 33.4, 0], [70.7, 27, 1]].map(([x, z, mana]) => ({ x, z, mana, cd: 0, full: 1 }));
+import { place, roadAt } from './worldMap.js';
+// The first seven pairs were set out in the old, smaller land; the rest stand where the roads have grown long. The wide roads push them a little aside.
+export const WELLS = [...[[-3.6, 38.5, 0], [4.6, 38.5, 1], [-45.4, -12.6, 0], [-38.6, -12.6, 1], [38.6, -8.6, 0], [45.2, -8.6, 1], [-64.5, 26, 0], [-67.6, 19.4, 1], [-45.2, -65.1, 0], [-51.8, -62.3, 1], [57.2, -60.4, 0], [50.8, -63.6, 1], [67.3, 33.4, 0], [70.7, 27, 1]].map(([x, z, m]) => [...place(x, z), m]),
+  [-63.5, -57, 0], [-52.5, -57, 1], [55, -56, 0], [67, -58, 1], [9.5, -90.5, 0], [16.5, -90, 1], [43.5, 63, 0], [48.5, 72, 1], [-72, 41.5, 0], [-62, 52.5, 1], [-34.5, -3.5, 0], [-33, -12.5, 1]].map(([x, z, mana]) => { for (let n = 0; n < 30 && roadAt(x, z) < 3.15; n++) { const e = .4, a = roadAt(x + e, z) - roadAt(x - e, z), b = roadAt(x, z + e) - roadAt(x, z - e), l = Math.hypot(a, b) || 1; x += a / l * .2; z += b / l * .2; } return { x, z, mana, cd: 0, full: 1 }; });
 const REST = 60, HUE = [0xff4a5c, 0x5aa2ff], CSS = ['#ff9aa2', '#a8ccff'];
 export class Wells {
   constructor(group, { kit, solid, pool, glows }) {

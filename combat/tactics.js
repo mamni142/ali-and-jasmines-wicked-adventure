@@ -7,16 +7,16 @@ export class Tactics {
   constructor(g, foes) { this.g = g; this.foes = foes; this.t = 0; this.turn = 0; }
   /** Places in the ring round the hero, dealt out a few times a second in the order they already stand, so nobody has to cross anybody. */
   deal(dt) {
-    if ((this.t -= dt) > 0) return; this.t = .22; const P = this.g.player; for (const far of [false, true]) { const L = this.foes.list.filter(e => !e.dead && !e.boss && e.solid && (e.kind === 'acolyte') === far && (!e.roam || e.woke) && Math.hypot(e.x - P.x, e.z - P.z) < 16); const n = L.length; if (!n) continue; for (const e of L) e.ang = Math.atan2(e.z - P.z, e.x - P.x); L.sort((a, b) => a.ang - b.ang);
+    if ((this.t -= dt) > 0) return; this.t = .22; const P = this.g.player; for (const far of [false, true]) { const L = this.foes.list.filter(e => !e.dead && !e.boss && e.solid && !!e.K.far === far && (!e.roam || e.woke) && Math.hypot(e.x - P.x, e.z - P.z) < 16); const n = L.length; if (!n) continue; for (const e of L) e.ang = Math.atan2(e.z - P.z, e.x - P.x); L.sort((a, b) => a.ang - b.ang);
       const seats = far ? Math.max(n, 3) : Math.max(n, 5), gap = Math.min(TAU / seats, far ? 1.25 : 1.05); let cx = 0, cz = 0; L.forEach((e, i) => { const o = e.ang - i * gap; cx += Math.cos(o); cz += Math.sin(o); }); const a0 = Math.atan2(cz, cx); L.forEach((e, i) => { e.slot = a0 + i * gap; e.row = !far && i % 2 && n > 5 ? 1 : 0; e.packed = far && L.some(q => q !== e && Math.hypot(q.x - e.x, q.z - e.z) < 2.6); }); }
   }
   /** Which way to walk to take one's place: [x, z, how fast]. */
   steer(e, nx, nz, d, ready) {
-    const K = e.K, far = e.kind === 'acolyte', R = far ? 7.3 + (e.packed ? .9 : 0) : ready ? K.range * .74 : K.range * 1.3 + .5 + (e.row || 0) * 1.1, ux = -nx, uz = -nz, da = angDiff(Math.atan2(uz, ux), e.slot ?? Math.atan2(uz, ux)), out = R - d, close = d < R + 3.5; let side = clamp(da * Math.min(d, R), -2.6, 2.6) * (close ? 1 : .3); if (ready && Math.abs(da) < .7) side *= .25; if (!ready && Math.abs(side) < .35 && Math.abs(out) < .5) side = e.side * .3;
-    const mx = ux * out - uz * side, mz = uz * out + ux * side, l = Math.hypot(mx, mz), run = far ? (d < 4.4 ? 1.2 : 1) : 1; return [mx / (l || 1), mz / (l || 1), l < .16 ? 0 : Math.min(run, l / .9) * (!ready && close && out > -1.2 ? .62 : 1)];
+    const K = e.K, far = K.far, R = (far ? K.range * .81 + (e.packed ? .9 : 0) : ready ? K.range * .74 : (K.keep || K.range * 1.3 + .5) + (e.row || 0) * 1.1) * (e.lost ? .6 : 1) + (e.back > 0 ? 1.2 : 0), ux = -nx, uz = -nz, da = angDiff(Math.atan2(uz, ux), e.slot ?? Math.atan2(uz, ux)), out = R - d, close = d < R + 3.5; let side = clamp(da * Math.min(d, R), -2.6, 2.6) * (close ? 1 : .3); if (ready && Math.abs(da) < .7) side *= .25; if (!ready && Math.abs(side) < .35 && Math.abs(out) < .5) side = e.side * .3; if (K.orbit && !ready && close) side = e.side * 1.7;
+    const mx = ux * out - uz * side, mz = uz * out + ux * side, l = Math.hypot(mx, mz), run = far ? (d < 4.4 ? 1.2 : 1) : 1; return [mx / (l || 1), mz / (l || 1), l < .16 ? 0 : Math.min(run, l / .9) * (!ready && close && out > -1.2 && !K.orbit ? .62 : 1)];
   }
-  /** One wind-up starts at a time; the next has to wait a beat. */
-  may() { if (this.g.t < this.turn) return false; this.turn = this.g.t + rand(.2, .42); return true; }
+  /** One wind-up starts at a time; the next has to wait a beat, and whoever has waited longest goes first. */
+  may(e) { const t = this.g.t; e.askT = t; if (t < this.turn) return false; for (const q of this.foes.list) if (q !== e && !q.dead && q.state === 'chase' && t - (q.askT ?? -9) < .1 && q.wait > e.wait + .35) return false; this.turn = t + rand(.15, .32); return true; }
   /** A body thrown into another hands on its speed, a little lost to flesh and ground each time. */
   knock(a, b) {
     if (a.boss || b.boss || a.st.freeze > 0 && b.st.freeze > 0) return; const dx = b.x - a.x, dz = b.z - a.z, l = Math.hypot(dx, dz) || 1, nx = dx / l, nz = dz / l, rel = (a.kx - b.kx) * nx + (a.kz - b.kz) * nz; if (rel < 2.2) return;
@@ -25,8 +25,8 @@ export class Tactics {
   }
   /** Is a blow about to land right here? */
   threat(x, z) {
-    if (this.foes.guard.threat(x, z, JUST)) return true;
-    for (const e of this.foes.list) { if (e.dead || e.boss) continue; const left = e.state === 'wind' ? e.K.wind - e.t : e.state === 'strike' && e.t < .05 ? 0 : 9; if (left > JUST) continue; const dx = x - e.x, dz = z - e.z, d = Math.hypot(dx, dz); if (e.kind === 'capling' && d < 2.7 && Math.abs(angDiff(Math.atan2(e.az, e.ax), Math.atan2(dz, dx))) < 1) return true; if (e.kind === 'mossback' && Math.hypot(dx - e.ax * 1.5, dz - e.az * 1.5) < 3) return true; if (e.kind === 'acolyte') { const al = dx * e.ax + dz * e.az; if (al > 0 && al < 9 && Math.abs(dx * e.az - dz * e.ax) < .8) return true; } }
+    if (this.foes.guard.threat(x, z, JUST) || this.foes.boss.threat(x, z, JUST)) return true;
+    for (const e of this.foes.list) { if (e.dead || e.boss || !e.zone) continue; const A = e.A, left = e.state === 'wind' ? e.W - e.t : e.state !== 'strike' ? 9 : e.air ? (A.arc ? A.fly - e.t : 0) : e.t < .05 ? 0 : 9; if (left <= JUST && this.foes.inside(e, x, z, .5)) return true; }
     for (const p of this.g.spells.proj) if (p.foe && !p.dead) { const dx = x - p.x, dz = z - p.z, al = dx * p.dx + dz * p.dz; if (al > -.3 && al < p.sp * JUST && Math.abs(dx * p.dz - dz * p.dx) < .9) return true; } return false;
   }
   /** Called while a dash is under way, until it has been rewarded once. */

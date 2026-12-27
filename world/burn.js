@@ -4,7 +4,7 @@ import { texture, uniform, uniformArray, smoothstep, step, vec3, abs, mix } from
 import { S, U, nz } from '../engine/shaders.js';
 import { rand, clamp, TAU } from '../engine/util.js';
 import { biomeAt } from './worldMap.js';
-const N = 128, SPAN = 52, NEVER = 1e6, data = new Float32Array(N * N).fill(NEVER), CELL = SPAN / N, LN = 560, lush = new Uint8Array(LN * LN); // the fire map repeats every 52 m, twice as far as one can see; what grows where is kept for the whole world
+const N = 128, SPAN = 52, NEVER = 1e6, data = new Float32Array(N * N).fill(NEVER), CELL = SPAN / N, LN = 816, lush = new Uint8Array(LN * LN); // the fire map repeats every 52 m, twice as far as one can see; what grows where is kept for the whole world
 const cellOf = v => Math.floor(v / CELL), wrap = (i, j) => ((j + N / 2) % N + N) % N * N + ((i + N / 2) % N + N) % N, plot = (i, j) => (j + LN / 2) * LN + i + LN / 2, known = (i, j) => i >= -LN / 2 && j >= -LN / 2 && i < LN / 2 && j < LN / 2;
 // What the shaders read: (when it caught, counted from a moving zero, times lit; lit), blended smoothly between cells so no square ever shows
 const half = THREE.DataUtils.toHalfFloat, soft = new Uint16Array(N * N * 2), epoch = uniform(0), map = new THREE.DataTexture(soft, N, N, THREE.RGFormat, THREE.HalfFloatType); map.minFilter = map.magFilter = THREE.LinearFilter; map.wrapS = map.wrapT = THREE.RepeatWrapping; map.generateMipmaps = false; map.needsUpdate = true;

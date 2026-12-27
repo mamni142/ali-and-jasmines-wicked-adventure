@@ -4,7 +4,7 @@ import * as THREE from 'three/webgpu';
 import { M, V, rock, slab, tube, facet } from './props.js';
 import { mass, talus, boulder } from './sculpt.js';
 import { rng, noise3, TAU, lerp, clamp } from '../engine/util.js';
-import { HALF, SIZE, TOWN, HEARTS, walk, roadAt, biomeAt, heightAt } from './worldMap.js';
+import { HALF, SIZE, TOWN, HEARTS, SIGHTS, WOOD, wooded, walk, roadAt, biomeAt, heightAt } from './worldMap.js';
 import { WELLS } from './wells.js';
 import { stoneKind, FIRE } from './flagstones.js';
 const { sin, cos, PI } = Math, range = (n, f) => Array.from({ length: n }, (_, i) => f(i)), round = (rx, rz) => (a, q) => [cos(a) * rx * q, sin(a) * rz * q];
@@ -63,19 +63,19 @@ export function defineWonders(kit) {
   kit.part('tiles', B => { const R = rng(11); for (let i = 0; i < 6; i++) { const s = .1 + R() * .14; B.add(slab(s * 1.4, .06, s, .012), M((R() - .5) * .9, .03, (R() - .5) * .8, (R() - .5) * .3, R() * 6, (R() - .5) * .3), i % 3 ? 0x5e5888 : GOLD, { disp: .008 }); } B.add(new THREE.OctahedronGeometry(.05, 0), M(.1, .12, .1), 0xffe6a8, { glow: 1.3 }); }, { reach: 1, shadow: false });
 }
 
-const KIND = (x, z) => { const [f, s, a] = biomeAt(x, z); return f > .5 ? 'frost' : s > .5 ? 'storm' : a > .5 ? 'astral' : Math.hypot(x + 60, z - 24) < 36 ? 'autumn' : 'old'; };
-const WONDER = { autumn: ['w_root', 3, 1.5], frost: ['w_sword', 3, 1.25], storm: ['w_rod', 4, 1.15], astral: ['w_dial', 3, 2.1], old: ['w_face', 4, 1.35] };
+const KIND = (x, z) => { const [f, s, a] = biomeAt(x, z); return f > .5 ? 'frost' : s > .5 ? 'storm' : a > .5 ? 'astral' : wooded(x, z) < WOOD + 6 ? 'autumn' : 'old'; };
+const WONDER = { autumn: ['w_root', 5, 1.5], frost: ['w_sword', 6, 1.25], storm: ['w_rod', 6, 1.15], astral: ['w_dial', 5, 2.1], old: ['w_face', 7, 1.35] };
 const GROWTH = { autumn: ['bracken', 'twigs', 'bracken'], frost: ['rime', 'rime', 'twigs'], storm: ['fulgur', 'twigs', 'twigs'], astral: ['tiles', 'tiles', 'fulgur'], old: ['fern', 'fern', 'twigs'] };
 /** Last of all: into the gaps the rest has left. */
 export function sowWonders({ tile, kit, solid, houses, wares, stones, low }) {
   const R = rng(4242), taken = [], tall = [...kit.parts].filter(([n]) => /^(trunk|char|pine|spire|cliff|mono|pillar|arch|snag|relic|shard)/.test(n)).flatMap(([, p]) => p.list), big = [...kit.parts].filter(([n]) => !/^(aster|caps|heather|frostbell|starbloom)$/.test(n)).flatMap(([, p]) => p.list.map(l => [l[0], l[2], p.reach > 1 ? 1.1 * l[3] : .5])), free = (x, z, m) => !big.some(q => Math.abs(q[0] - x) < q[2] + m && Math.hypot(q[0] - x, q[1] - z) < q[2] + m), left = Object.fromEntries(Object.entries(WONDER).map(([k, w]) => [k, w[1]]));
-  for (let i = 0; i < 26000 && Object.values(left).some(Boolean); i++) {
+  for (let i = 0; i < 34000 && Object.values(left).some(Boolean); i++) {
     const x = (R() - .5) * (SIZE - 24), z = (R() - .5) * (SIZE - 24), k = KIND(x, z); if (!left[k]) continue; const [n, , r] = WONDER[k], d = walk(x, z), rd = roadAt(x, z);
-    if (d > -1 || rd < 3.6 + r || rd > 10 || Math.hypot(x, z) < 25 || Math.hypot(x - TOWN.x, z - TOWN.z) < TOWN.r + 3 || HEARTS.some(h => Math.hypot(x - h.x, z - h.z) < h.r + 2.5) || WELLS.some(w => Math.hypot(x - w.x, z - w.z) < 4 + r) || houses.under(x, z, 3) || !free(x, z, r) || tall.some(q => Math.abs(q[0] - x) < r + 2.6 && q[2] - z > -1.5 && q[2] - z < 8.5) || taken.some(t => Math.hypot(t[0] - x, t[1] - z) < 24)) continue;
+    if (d > -1 || rd < 3.6 + r || rd > 10 || Math.hypot(x, z) < 25 || Math.hypot(x - TOWN.x, z - TOWN.z) < TOWN.r + 3 || HEARTS.some(h => Math.hypot(x - h.x, z - h.z) < h.r + 2.5) || WELLS.some(w => Math.hypot(x - w.x, z - w.z) < 4 + r) || SIGHTS.some(s => Math.hypot(x - s.x, z - s.z) < s.r + r) || houses.under(x, z, 3) || !free(x, z, r) || tall.some(q => Math.abs(q[0] - x) < r + 2.6 && q[2] - z > -1.5 && q[2] - z < 8.5) || taken.some(t => Math.hypot(t[0] - x, t[1] - z) < 24)) continue;
     taken.push([x, z]); left[k]--; const yaw = (R() - .5) * .7, s = .95 + R() * .15, l = [x, heightAt(x, z), z]; kit.put(n, ...l, s, yaw, { cap: k === 'frost' ? 1 : k === 'autumn' && stoneKind(x, z) === FIRE ? 2 : 0 });
     if (n === 'w_root' || n === 'w_dial') { const w = n === 'w_root' ? 2.6 : 2.2; for (const q of [-1, 1]) solid({ x: x + cos(yaw) * w * q * s, z: z - sin(yaw) * w * q * s, r: .75, h: 2.5 }); if (n === 'w_dial') solid({ x, z, r: .55, h: 2 }); } else solid({ x, z, r: r * .85, h: 3 }); big.push([x, z, r + 1]); tile(x, z).pools.push([x, l[1], z, r * 1.7]);
   }
-  const grid = new Set(), n = low ? 5000 : 11000; for (let i = 0; i < n; i++) {
+  const grid = new Set(), n = low ? 11000 : 24000; for (let i = 0; i < n; i++) {
     const x = (R() - .5) * (SIZE - 10), z = (R() - .5) * (SIZE - 10), d = walk(x, z), k = KIND(x, z), c = noise3(x * .16, 21, z * .16), key = (x / 1.1 | 0) + ',' + (z / 1.1 | 0); if (d > 2 || c < (d > -1.6 ? -.4 : -.1) || grid.has(key) || Math.hypot(x, z) < 23 || roadAt(x, z) < 2.4 || stones.at(x, z) || wares.under(x, z) || houses.under(x, z, .6) || Math.hypot(x - TOWN.x, z - TOWN.z) < TOWN.r || HEARTS.some(h => Math.hypot(x - h.x, z - h.z) < 11.4)) continue;
     grid.add(key); const g = GROWTH[k][R() * 3 | 0]; kit.put(stoneKind(x, z) === FIRE && g === 'bracken' && R() < .4 ? 'twigs' : g, x, heightAt(x, z), z, .75 + R() * .6, R() * TAU, { cap: g === 'rime' ? 2 : 0 });
   }

@@ -53,3 +53,4 @@ body.tree #tree{display:flex}body.tree #tip.on{visibility:visible}body.tree #toa
 @media(max-width:980px){#tree{overflow:hidden auto;justify-content:flex-start}#tree>header{gap:6px 14px;flex-wrap:wrap}#tree>header>*{flex:0 0 auto}#tree>header>:first-child{flex:1 1 200px}#tree>header nav{flex:1 1 100%;justify-content:flex-start;flex-wrap:wrap}#tree .tools{flex-wrap:wrap}.find{width:100%}.pill.code{margin-left:0}#tree .paths{flex:none;grid-template-columns:1fr;height:auto}#tree .path{height:620px}#tree footer.frame{flex-wrap:wrap;padding:8px 12px}#tree footer .how,.plan{margin-left:0;max-width:none!important}.plan{flex-wrap:wrap}.plan>div{flex:1 1 160px}#xp span{left:50%;bottom:124px;margin:0;translate:-50% 0}}
 @media(prefers-reduced-motion:reduce){.can::before,#xp.new b,.node.pop,.quick::after{animation:none!important}}
 @media(max-width:720px){#xp span{bottom:116px}}
+@media(min-width:821px) and (max-width:980px){#xp span{bottom:172px}}

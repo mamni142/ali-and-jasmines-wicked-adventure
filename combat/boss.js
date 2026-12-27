@@ -5,10 +5,10 @@ import { buildStag, poseStag } from '../characters/creatures.js';
 import { G, S } from '../engine/vfx.js';
 import { rand, clamp, TAU, damp, angDiff, pick, Spring } from '../engine/util.js';
 const HOT = 0xff4326, AMBER = new THREE.Color(0xff8a2a);
-const ACT = { slam: [1, .16, .7], swipe: [.62, .16, .5], charge: [.95, .5, .75], cast: [.8, .9, .6], summon: [.9, .3, .8] };
+const ACT = { slam: [1, .16, .7], swipe: [.62, .16, .5], charge: [.95, .5, .75], cast: [.8, .9, .6], summon: [.9, .3, .8], stamp: [1.05, .16, .85] };
 export class Boss {
   constructor(g, en) { this.g = g; this.en = en; this.rig = new LiveRig(buildStag(), g.scene, { scale: 1.12 }); this.rig.u.glow.value.set(1, .62, .22); this.cx = new Spring(36, 5); this.cz = new Spring(36, 5); this.hoof = null; this.hide(); }
-  hide() { this.rig.visible = false; this.e = null; this.g.hud?.boss(null); }
+  hide() { this.cancel(); this.rig.visible = false; this.e = null; this.g.hud?.boss(null); }
   spawn(wave) {
     const g = this.g, k = 1 + (wave / 5 - 1) * .75, e = this.e = { boss: true, kind: 'boss', x: 0, z: -9.5, r: 1.15, h: 3.4, mass: 14, hp: 1700 * k, dmg: 1 + (wave / 5 - 1) * .3, poise: 34, kx: 0, kz: 0, flash: 0, reactCd: 0, ph: 0, look: 0, st: { burn: 0, shock: 0, chill: 0, freeze: 0, arcane: 0 }, state: 'spawn', t: 0, pres: 0, solid: false, spd: 0, act: null, u: { wind: 0, hit: 0, rest: 0 }, rage: false, last: '' }; e.max = e.hp; this.en.list.push(e); this.rig.visible = true; this.rig.yaw = 0; this.rig.u.glow.value.set(1, .62, .22); g.hud.boss(e); g.sound.play('roar'); g.rig.shake(.6); g.fx.decal(G.SIGIL, e.x, e.z, 4, 2.2, HOT); g.fx.wave(e.x, e.z, 9, 1.4, HOT, 1.4);
   }
@@ -17,17 +17,27 @@ export class Boss {
     const R = this.rig, p = R.pose; if (!this.hoof) { const S = R.rig.geo.attributes.skin, B = R.rig.bone; this.hoof = []; for (let v = 0; v < S.count; v++) if (S.getZ(v) === B.shinL || S.getZ(v) === B.shinR) { if (R.rig.geo.attributes.position.getY(v) < -.52 || v % 9 === 0) this.hoof.push(v); } }
     if (down) return; p.resolve(); let low = 9; for (const v of this.hoof) low = Math.min(low, p.skin(v, true)[1]); p.b.hips.y -= low;
   }
-  stagger() { const e = this.e; e.poise = 42; this.cancel(); e.act = null; e.state = 'stun'; e.t = 0; this.g.hud.callout(e.x, 4.4, e.z, 'Staggered', '#ffe08a'); this.g.rig.shake(.4); }
+  stagger() { const e = this.e; if (!e || e.dead) return; e.poise = 42; if (e.state === 'spawn' || e.state === 'stun') return; this.cancel(); e.act = null; e.state = 'stun'; e.t = 0; this.g.hud.callout(e.x, 4.4, e.z, 'Staggered', '#ffe08a'); this.g.rig.shake(.4); }
   cancel() { for (const d of this.tele || []) d.dead = true; this.tele = []; }
   die() { const g = this.g, e = this.e; this.cancel(); e.dead = true; e.state = 'dying'; e.t = 0; g.stop(.16); g.rig.shake(1); g.rig.kick(8); g.sound.play('roar'); g.flash(AMBER, .35); for (const p of g.spells.proj) if (p.foe) g.spells.endProj(p); for (const o of this.en.list) if (!o.boss && !o.dead) g.after(rand(.2, 1), () => this.en.kill(o, 'fire')); for (let i = 0; i < 9; i++) g.after(i * .17, () => { const x = e.x + rand(-1.4, 1.4), z = e.z + rand(-.8, .8); g.fx.sprite(S.STAR, x, rand(.6, 3.2), z, 1.6, .35, AMBER); g.fx.embers(x, 1.5, z, 24, AMBER, { speed: 9, up: 9 }); g.sound.play('boom'); g.rig.shake(.2); }); }
   begin(a) {
     const g = this.g, e = this.e, P = g.player, fx = g.fx, [w] = ACT[a], W = w * (e.rage ? .82 : 1), an = Math.atan2(P.z - e.z, P.x - e.x), dx = Math.cos(an), dz = Math.sin(an); Object.assign(e, { act: a, state: 'wind', t: 0, W, an, dx, dz, last: a, n: 0, hitP: false }); this.tele = []; g.sound.play('tele'); const T = d => this.tele.push(d);
     if (a === 'slam') { e.tx = e.x + dx * 2; e.tz = e.z + dz * 2; T(fx.decal(G.CIRCLE, e.tx, e.tz, 4, W, HOT)); } if (a === 'swipe') T(fx.decal(G.CONE, e.x, e.z, 5, W, HOT, { rot: an, p: 1 })); if (a === 'charge') { const far = g.world.reach(e.x, e.z, dx, dz, 13, 1.2), h = Math.max(1, far / 2); T(fx.decal(G.LINE, e.x + dx * h, e.z + dz * h, h, W, HOT, { sz: 1.35, rot: an, p: far < 13 ? 1 : 0 })); } if (a === 'cast') { fx.decal(G.SIGIL, e.x, e.z, 2.8, W + .9, AMBER); e.spin = rand(TAU); } if (a === 'summon') g.sound.play('roar');
+    if (a === 'stamp') { const n = e.rage ? 7 : 5; e.rays = [...Array(n)].map((_, i) => { const A = an + i / n * TAU, c = Math.cos(A), s = Math.sin(A), L = g.world.reach(e.x, e.z, c, s, 10, .8), h = Math.max(.6, L / 2); T(fx.decal(G.LINE, e.x + c * h, e.z + s * h, h, W, HOT, { sz: .8, rot: A, p: L < 10 ? 1 : 0 })); return [c, s, L]; }); g.sound.play('coil', .1); }
   }
+  /** Does the blow that is coming, or falling, cover this spot? */
+  covers(x, z, pad = 0) {
+    const e = this.e, dx = x - e.x, dz = z - e.z, d = Math.hypot(dx, dz), ray = (c, s, L, w) => { const al = dx * c + dz * s; return al > -.4 && al < L + pad && Math.abs(dx * s - dz * c) < w + pad; }; if (e.act === 'slam') return Math.hypot(x - e.tx, z - e.tz) < 4.1 + pad; if (e.act === 'swipe') return d < 5.1 + pad && Math.abs(angDiff(e.an, Math.atan2(dz, dx))) < 1.1; if (e.act === 'charge') return ray(e.dx, e.dz, 13, 1.5); return e.act === 'stamp' && e.rays.some(q => ray(q[0], q[1], q[2], .8));
+  }
+  threat(x, z, j) { const e = this.e; if (!e || e.dead) return false; return (e.state === 'wind' && e.W - e.t < j || e.state === 'hit' && (e.act === 'charge' || e.t < .05)) && this.covers(x, z, .35); }
   strike() {
     const g = this.g, e = this.e, P = g.player, fx = g.fx, D = Math.hypot(P.x - e.x, P.z - e.z); this.tele = [];
-    if (e.act === 'slam') { g.distort(e.tx, e.tz, 7, .55, .035); if (Math.hypot(P.x - e.tx, P.z - e.tz) < 4.1) P.hurt(24 * e.dmg, (P.x - e.tx) / 4, (P.z - e.tz) / 4); g.sound.play('slam'); g.sound.play('boom'); g.rig.shake(.8); g.stop(.05); fx.wave(e.tx, e.tz, 7, .7, HOT, 1.6); fx.form(1, e.tx, .05, e.tz, 5, .6, HOT, { h: .7 }); fx.shards(e.tx, .2, e.tz, 26, 0x5b5160, { speed: 9, up: 11, size: .2 }); fx.puff(e.tx, .2, e.tz, 1.5, 0x5a4a4e, 8, 2.4); fx.light(e.tx, 1.4, e.tz, HOT, 100, .5); g.breakUrns(e.tx, e.tz, 4); if (e.rage) for (let i = 0; i < 6; i++) { const a = i / 6 * TAU + e.an, x = e.tx + Math.cos(a) * 5.2, z = e.tz + Math.sin(a) * 5.2; fx.decal(G.CIRCLE, x, z, 1.5, .7, HOT); g.after(.7, () => { if (!e.dead) this.burst(x, z, 1.5, 14); }); } }
+    if (e.act === 'slam') { g.distort(e.tx, e.tz, 7, .55, .035); if (Math.hypot(P.x - e.tx, P.z - e.tz) < 4.1) P.hurt(24 * e.dmg, (P.x - e.tx) / 4, (P.z - e.tz) / 4); g.sound.play('slam'); g.sound.play('boom'); g.rig.shake(.8); g.stop(.05); fx.wave(e.tx, e.tz, 7, .7, HOT, 1.6); fx.form(1, e.tx, .05, e.tz, 5, .6, HOT, { h: .7 }); fx.shards(e.tx, .2, e.tz, 26, 0x5b5160, { speed: 9, up: 11, size: .2 }); fx.puff(e.tx, .2, e.tz, 1.5, 0x5a4a4e, 8, 2.4); fx.light(e.tx, 1.4, e.tz, HOT, 100, .5); g.breakUrns(e.tx, e.tz, 4); if (e.rage) for (let i = 0; i < 6; i++) { const a = i / 6 * TAU + e.an, x = e.tx + Math.cos(a) * 5.2, z = e.tz + Math.sin(a) * 5.2; fx.decal(G.CIRCLE, x, z, 1.5, .7, HOT); g.after(.7, () => { if (this.e === e && !e.dead) this.burst(x, z, 1.5, 14); }); } }
     if (e.act === 'swipe') { let q = Math.abs(Math.atan2(P.z - e.z, P.x - e.x) - e.an); if (q > Math.PI) q = TAU - q; if (D < 5.1 && q < 1.1) P.hurt(18 * e.dmg, e.dx, e.dz); fx.form(0, e.x, 1.1, e.z, 5.2, .4, HOT, { yaw: e.an, h: 1.3 }); g.sound.play('dash'); g.sound.play('slam'); g.rig.shake(.3); }
+    if (e.act === 'stamp') { // the ground opens along every line at once and burns outward
+      if (this.covers(P.x, P.z, .25)) P.hurt(19 * e.dmg, (P.x - e.x) / (D || 1), (P.z - e.z) / (D || 1)); g.sound.play('slam'); g.sound.play('boom'); g.rig.shake(.7); g.stop(.04); g.distort(e.x, e.z, 5, .4, .025); fx.wave(e.x, e.z, 5, .5, HOT, 1.4); fx.light(e.x, 1, e.z, HOT, 70, .45); fx.puff(e.x, .2, e.z, 1.1, 0x5a4a4e, 5, 1.2);
+      for (const [c, s, L] of e.rays) for (let q = 1.6, i = 0; q < L; q += 1.7, i++) { const x = e.x + c * q, z = e.z + s * q; g.after(i * .035, () => { if (this.e !== e) return; fx.sprite(S.FLAME, x, .7, z, .7, .42, AMBER, { ax: 0, ay: .95 + rand(.3), az: 0, w: .55 }); fx.shards(x, .1, z, 2, 0x5b5160, { speed: 3, up: 8, size: .14 }); if (i % 2) fx.embers(x, .2, z, 4, AMBER, { speed: 2, up: 8, size: .04 }); }); }
+    }
     if (e.act === 'charge') { g.sound.play('roar'); g.rig.shake(.3); } if (e.act === 'summon') { const n = e.rage ? 5 : 3; for (let i = 0; i < n; i++) { const a = i / n * TAU + rand(1); this.en.spawn(i === 0 && e.rage ? 'acolyte' : 'capling', e.x + Math.cos(a) * 4, e.z + Math.sin(a) * 4, g.wave - 2); } fx.wave(e.x, e.z, 6, .7, 0xb0406a); }
   }
   burst(x, z, r, d) { const g = this.g; if (Math.hypot(g.player.x - x, g.player.z - z) < r + .2) g.player.hurt(d * this.e.dmg, 0, 0); g.sound.play('boom', .06); g.fx.wave(x, z, r * 1.4, .4, HOT, .8); g.fx.sprite(S.FLAME, x, 1.1, z, 1, .5, AMBER, { ax: 0, ay: 1.4, az: 0, w: .9 }); g.fx.embers(x, .3, z, 14, AMBER, { up: 9 }); g.rig.shake(.1); }
@@ -40,7 +50,7 @@ export class Boss {
     else if (e.state === 'idle') {
       const want = d > 3.4 ? 1 : 0; vx = dx / d * 2.7 * want * (e.rage ? 1.3 : 1); vz = dz / d * 2.7 * want * (e.rage ? 1.3 : 1);
       if (!e.rage && e.hp < e.max * .5) { e.rage = true; g.hud.callout(e.x, 4.6, e.z, 'The heart kindles', '#ff9a4a'); g.rig.kick(5); this.rig.u.glow.value.set(1.35, .4, .12); this.begin('summon'); }
-      else if (e.t > e.wait && !P.dead && g.state === 'play') { const adds = this.en.alive - 1, o = []; if (d < 5) o.push('slam', 'swipe', 'swipe'); if (d < 7.5) o.push('slam'); if (d > 4.5) o.push('charge', 'charge', 'cast'); o.push('cast'); if (adds < 2) o.push('summon'); let a = pick(o); if (a === e.last) a = pick(o); this.begin(a); }
+      else if (e.t > e.wait && !P.dead && g.state === 'play') { const adds = this.en.alive - 1, o = []; if (d < 5) o.push('slam', 'swipe', 'swipe'); if (d < 7.5) o.push('slam', 'stamp'); if (e.rage && d > 3) o.push('stamp'); if (d > 4.5) o.push('charge', 'charge', 'cast'); o.push('cast'); if (adds < 2) o.push('summon'); let a = pick(o); if (a === e.last) a = pick(o); this.begin(a); }
     }
     else { // wind -> hit -> rest
       const [, H, R] = ACT[e.act]; if (e.state === 'wind') { e.u.wind = clamp(e.t / e.W); e.u.hit = e.u.rest = 0; if (e.t >= e.W) { e.state = 'hit'; e.t = 0; this.strike(); } }

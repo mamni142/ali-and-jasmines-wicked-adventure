@@ -3,7 +3,7 @@ import * as THREE from 'three/webgpu';
 import { pass, uniform, uniformArray, uv, vec2, vec3, vec4, float, Fn, If, smoothstep, mix, dot, sin, fract, renderOutput, length, abs, max, int, texture, textureSize, screenCoordinate, perspectiveDepthToViewZ } from 'three/tsl';
 import { bloom } from '../vendor/BloomNode.js';
 import { noiseTex, U } from './shaders.js';
-import { clamp, damp, lerp, noise3 } from './util.js';
+import { clamp, damp, glide, lerp, noise3 } from './util.js';
 
 export const PITCH = 50 * Math.PI / 180;
 
@@ -28,7 +28,7 @@ export function createPost(renderer, scene, camera) {
   const u = { story: uniform(1), hurt: uniform(0), flash: uniform(0), tint: uniform(new THREE.Color(1, 1, 1)), chroma: uniform(0), calm: uniform(1), aspect: uniform(1.6), dim: uniform(0), near: uniform(camera.near), far: uniform(camera.far), dof: uniform(0), focus: uniform(8), rings: uniformArray([...Array(3)].map(() => new THREE.Vector4(0, 0, 0, 0)), 'vec4') };
   const scenePass = pass(scene, camera, { samples: 4 }); // hardware MSAA
   const src = scenePass.getTextureNode();
-  const glow = bloom(src, .62, .3, 1.05); glow.setResolutionScale?.(renderer.low ? .23 : .5); // only HDR values above 1 bloom
+  const glow = bloom(src, .7, .56, 1.05); glow.setResolutionScale?.(renderer.low ? .23 : .5); // only HDR values above 1 bloom
 
   const depthTex = scenePass.getTextureNode('depth'), viewZOf = p => perspectiveDepthToViewZ(depthTex.sample(p).r, u.near, u.far);
   // Circle of confusion from real depth: sharp around the focus plane, opening up behind it
@@ -46,7 +46,10 @@ export function createPost(renderer, scene, camera) {
       // Storybook: broad surfaces settle into gouache, contours get extra bite
       sum.assign(sum.add(sum.sub(avg).mul(mix(float(.55), mix(float(-.22), float(.73), edge), u.story))).clamp(lo.sub(room), hi.add(room)).max(0)); });
     If(u.chroma.greaterThan(.0004), () => { const e = p.sub(.5), ca = e.mul(dot(e, e)).mul(u.chroma), m = src.sample(p).level(float(0)).rgb, r = src.sample(p.add(ca)).level(float(0)).r, b = src.sample(p.sub(ca)).level(float(0)).b; sum.addAssign(vec3(r.sub(m.r), 0, b.sub(m.b)).mul(12)); sum.assign(max(sum, 0)); });
-    const lum0 = dot(sum.div(12), vec3(.33)), hdr = sum.div(12).mul(mix(float(1), smoothstep(.12, .85, lum0).mul(.75).add(.3).min(1), u.dim)).add(glow.rgb);
+    const lum0 = dot(sum.div(12), vec3(.33)), hdr = sum.div(12).mul(mix(float(1), smoothstep(.12, .85, lum0).mul(.75).add(.3).min(1), u.dim)).add(glow.rgb).toVar();
+    If(U.beam.w.greaterThan(.01), () => { // broad shafts slant in from the upper left and stay where they stand in the world as one walks
+      const a = p.x.mul(u.aspect).add(p.y.mul(.62)).add(U.beamAt.x.mul(.082)).add(U.beamAt.y.mul(.045)), n = texture(noiseTex, vec2(a.mul(.21), U.time.mul(.0045))).level(float(0)).r.mul(.62).add(texture(noiseTex, vec2(a.mul(.83).add(.3), U.time.mul(.008))).level(float(0)).g.mul(.38)), far = smoothstep(1.05, .05, p.y.add(p.x.mul(.28)));
+      hdr.addAssign(U.beam.rgb.mul(smoothstep(.47, .68, n).mul(far.mul(.85).add(.15)).mul(.26).mul(U.beam.w)).mul(lum0.mul(1.8).add(.3).min(1.1))); });
     const c = renderOutput(vec4(hdr, 1), THREE.ACESFilmicToneMapping, THREE.SRGBColorSpace).rgb.toVar();
     const l = dot(c, vec3(.3, .59, .11)).toVar(), px = screenCoordinate.xy, noise = fract(sin(dot(px, vec2(12.9898, 78.233))).mul(43758.5453)).sub(.5).toVar();
     If(u.story.greaterThan(.5), () => { // StorybookFilter: plum shade, amber light, cold-press grain that leaves glowing magic alone
@@ -106,9 +109,9 @@ export class CameraRig {
   room(k) { this.pitch = PITCH + k * .15; this.rk = k; U.view.value.set(0, Math.sin(this.pitch), Math.cos(this.pitch)); }
   update(dt, x, z, aimX, aimZ, look = 1) {
     this.t += dt;
-    this.look.x = damp(this.look.x, aimX * look, 5, dt); this.look.z = damp(this.look.z, aimZ * look, 5, dt);
-    this.pos.x = damp(this.pos.x, x, 8, dt); this.pos.z = damp(this.pos.z, z, 8, dt);
-    this.zoom = damp(this.zoom, this.zoomT, 9, dt);
+    glide(this.look, 'x', 'vx', aimX * look, 8.5, dt); glide(this.look, 'z', 'vz', aimZ * look, 8.5, dt);
+    { const far = Math.hypot(x - this.pos.x, z - this.pos.z) > 9 ? 9 : 13; glide(this.pos, 'x', 'vx', x, far, dt); glide(this.pos, 'z', 'vz', z, far, dt); } // sets off and settles softly behind the hero
+    glide(this, 'zoom', 'zoomV', this.zoomT, 13, dt);
     this.trauma = Math.max(0, this.trauma - dt * 1.7); this.punch = damp(this.punch, 0, 7, dt);
     const s = this.trauma ** 2, n = i => noise3(this.t * 19, i * 9.7, 3) * s;
     const d = this.dist / this.zoom * clamp(1.5 / this.cam.aspect, 1, 1.7), tx = this.pos.x + this.look.x + n(1) * .7 + (this.sx = damp(this.sx || 0, 0, 9, dt)), tz = this.pos.z + this.look.z + n(2) * .7 + (this.sz = damp(this.sz || 0, 0, 9, dt));

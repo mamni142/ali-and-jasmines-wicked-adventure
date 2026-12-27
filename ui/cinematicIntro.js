@@ -16,9 +16,10 @@ export class CinematicIntro {
     el.insertAdjacentHTML('beforeend', '<i class="letter top"></i><i class="letter low"></i><button id="skip" type="button">Skip intro <kbd>Esc</kbd><kbd>Space</kbd></button>'); this.name = el.querySelector('h1');
     const K = this.keep = g.world.houses.holds.find(h => h.id === 'storm'), at = (x, y, z) => { const [a, b] = K.at(x, z); return [a, y, b]; }; this.eyes = [-1, 1].map(s => V(...at(s * .224, 4.19, 9.34))); this.gate = V(...at(0, 4.2, 10.4)); this.fires = [-1, 1].map(s => V(...at(s * 3.9, 1.7, 10.2)));
     // Per shot: the way the camera takes, what it looks at, the plane that is sharp, the lens
+    const gem = (x, y, z) => [SHRINE.x + x, y, SHRINE.z + z];
     this.S = [
       { p: curve([[5.6, .62, 4.6], [3.4, .66, 4.9], [1.3, .84, 5.2]]), l: curve([[-1.6, .75, -2.2], [-.7, .85, -2], [.1, 1.05, -1.8]]), d: [7.6, 6.6], fov: 32, near: .8 },
-      { p: curve([[86.4, 1.15, 37.4], [83.2, 2, 37.6], [78.6, 3.2, 36.2]]), l: curve([[79.6, 2.7, 27.4], [79.9, 3.2, 27.4], [80, 3.4, 27.4]]), d: [11.6, 8.9], fov: 36, near: .8, site: { x: SHRINE.x, z: SHRINE.z + 6 } },
+      { p: curve([gem(6.4, 1.15, 10), gem(3.2, 2, 10.2), gem(-1.4, 3.2, 8.8)]), l: curve([gem(-.4, 2.7, 0), gem(-.1, 3.2, 0), gem(0, 3.4, 0)]), d: [11.6, 8.9], fov: 36, near: .8, site: { x: SHRINE.x, z: SHRINE.z + 6 } },
       { p: curve([at(3.4, .75, 19.4), at(1.7, 1.7, 17.6), at(-.5, 3.3, 15.4)]), l: curve([at(-.6, 2.1, 8), at(0, 3.5, 8), at(0, 4.7, 8.4)]), d: [11, 6.4], fov: 37, near: .8, site: { x: K.x, z: K.z + 11 } },
       { p: curve([[-7, 10.6, 21], [-4.4, 8.4, 16.5], [-1, 4.6, 10.4]]), l: curve([[3.4, 1.8, -28], [2.6, 1.7, -20], [.6, 1.5, -8]]), d: [30, 9], fov: 34, near: 2 }];
   }

@@ -2,18 +2,18 @@
 import * as THREE from 'three/webgpu';
 import { attribute, varying, positionGeometry, positionWorld, vec2, vec3, vec4, float, uniform, hash, instanceIndex, fract, mod, sin, cos, exp, length, smoothstep, mix, step, abs, texture, max } from 'three/tsl';
 import { U, noiseTex, PREMULT, indoors } from '../engine/shaders.js';
-import { biomeAt } from './worldMap.js';
+import { biomeAt, wooded, TOWN } from './worldMap.js';
 import { clamp, damp, lerp, rand, smooth } from '../engine/util.js';
 const C = h => new THREE.Color(h);
 /** What the light is like in each country. The first is the clearing as it always was. */
 const LIGHT = {
-  home: { sky: C(0x8a88e4), gnd: C(0x3c2f58), hemi: 1.3, sun: C(0xffe2a8), key: 2.1, fog: C(0x101a2b), near: 30, far: 60, open: 0, exp: 1.18, mist: .0, mistC: C(0x8a90b8) },
-  autumn: { sky: C(0xa891d8), gnd: C(0x5a3a3a), hemi: 1.32, sun: C(0xffd08a), key: 2.75, fog: C(0x2a1c22), near: 28, far: 58, open: .12, exp: 1.2, mist: .16, mistC: C(0xd89a62) },
-  frost: { sky: C(0x9ab8f0), gnd: C(0x3c5078), hemi: 1.3, sun: C(0xd4e2ff), key: 1.55, fog: C(0x3c5474), near: 24, far: 50, open: .82, exp: 1.08, mist: .34, mistC: C(0xa8c8ec) },
-  storm: { sky: C(0x7482ac), gnd: C(0x2a2e42), hemi: 1.42, sun: C(0xa9bce8), key: 1.2, fog: C(0x151c2b), near: 24, far: 50, open: .9, exp: 1.14, mist: .34, mistC: C(0x59688a) },
-  astral: { sky: C(0x8a86dc), gnd: C(0x2e2450), hemi: 1.3, sun: C(0xd9c4ff), key: 1.75, fog: C(0x1a1038), near: 25, far: 52, open: .75, exp: 1.18, mist: .3, mistC: C(0x6a58b8) },
-  town: { sky: C(0x9a8ce0), gnd: C(0x5a3c44), hemi: 1.4, sun: C(0xffcf8c), key: 2.4, fog: C(0x1a1a2c), near: 30, far: 60, open: .35, exp: 1.2, mist: .0, mistC: C(0xd8a070) } };
-const KEYS = ['hemi', 'key', 'near', 'far', 'open', 'exp', 'mist'], COLS = ['sky', 'gnd', 'sun', 'fog', 'mistC'];
+  home: { sky: C(0x8a88e4), gnd: C(0x3c2f58), hemi: 1.3, sun: C(0xffe2a8), key: 2.1, fog: C(0x101a2b), near: 30, far: 60, open: 0, exp: 1.18, mist: .0, mistC: C(0x8a90b8), beam: C(0xffc890), ray: .8 },
+  autumn: { sky: C(0xa891d8), gnd: C(0x5a3a3a), hemi: 1.32, sun: C(0xffd08a), key: 2.75, fog: C(0x2a1c22), near: 28, far: 58, open: .12, exp: 1.2, mist: .16, mistC: C(0xd89a62), beam: C(0xff9a4a), ray: 1 },
+  frost: { sky: C(0x9ab8f0), gnd: C(0x3c5078), hemi: 1.3, sun: C(0xd4e2ff), key: 1.55, fog: C(0x3c5474), near: 24, far: 50, open: .82, exp: 1.08, mist: .34, mistC: C(0xa8c8ec), beam: C(0xa8ccff), ray: .8 },
+  storm: { sky: C(0x7482ac), gnd: C(0x2a2e42), hemi: 1.42, sun: C(0xa9bce8), key: 1.2, fog: C(0x151c2b), near: 24, far: 50, open: .9, exp: 1.14, mist: .34, mistC: C(0x59688a), beam: C(0x7fa8ff), ray: .5 },
+  astral: { sky: C(0x8a86dc), gnd: C(0x2e2450), hemi: 1.3, sun: C(0xd9c4ff), key: 1.75, fog: C(0x1a1038), near: 25, far: 52, open: .75, exp: 1.18, mist: .3, mistC: C(0x6a58b8), beam: C(0xa878ff), ray: 1 },
+  town: { sky: C(0x9a8ce0), gnd: C(0x5a3c44), hemi: 1.4, sun: C(0xffcf8c), key: 2.4, fog: C(0x1a1a2c), near: 30, far: 60, open: .35, exp: 1.2, mist: .0, mistC: C(0xd8a070), beam: C(0xffb070), ray: .7 } };
+const KEYS = ['hemi', 'key', 'near', 'far', 'open', 'exp', 'mist', 'ray'], COLS = ['sky', 'gnd', 'sun', 'fog', 'mistC', 'beam'];
 export class Weather {
   constructor(scene, renderer, { hemi, key }) {
     Object.assign(this, { scene, renderer, hemi, key, flash: 0, flashN: 9, next: 6, amt: 0, gale: 0, galeT: 25 }); this.now = {}; for (const k of KEYS) this.now[k] = LIGHT.home[k]; for (const k of COLS) this.now[k] = LIGHT.home[k].clone(); this.w = { home: 1, autumn: 0, frost: 0, storm: 0, astral: 0, town: 0 }; this.still = matchMedia('(prefers-reduced-motion:reduce)').matches;
@@ -44,7 +44,7 @@ export class Weather {
   }
   /** 0..1 for every country the hero stands in or near; the rest is the old forest. */
   weigh(x, z) {
-    const w = this.w, [f, s, a] = biomeAt(x, z), t = smooth(26, 17, Math.hypot(x, z - 57)), h = Math.max(smooth(27, 17, Math.hypot(x, z))), rest = clamp(1 - f - s - a - t - h), au = rest * smooth(44, 26, Math.hypot(x + 60, z - 24)); Object.assign(w, { frost: f, storm: s, astral: a, town: t, autumn: au, home: h + rest - au }); return w;
+    const w = this.w, [f, s, a] = biomeAt(x, z), t = smooth(26, 17, Math.hypot(x - TOWN.x, z - TOWN.z)), h = Math.max(smooth(27, 17, Math.hypot(x, z))), rest = clamp(1 - f - s - a - t - h), au = rest * smooth(66, 39, wooded(x, z)); Object.assign(w, { frost: f, storm: s, astral: a, town: t, autumn: au, home: h + rest - au }); return w;
   }
   update(dt, t, x, z, g, W) {
     const title = g?.state === 'title', S = g?.rig.show, w = this.weigh(title ? S.site?.x ?? 0 : x, title ? S.site?.z ?? 0 : z), air = S?.air || 0, n = this.now, jump = this.snap, k = jump ? 1 : 1 - Math.exp(-1.7 * dt); this.snap = false; let sum = 0; for (const id in w) sum += w[id]; const lit = this.acc ||= { c: Object.fromEntries(COLS.map(q => [q, new THREE.Color()])) };
@@ -56,7 +56,7 @@ export class Weather {
     this.rain.visible = this.rings.visible = V.x > .01; this.snow.visible = V.y > .01; this.motes.visible = V.w > .01; this.ash.value += (w.autumn - this.ash.value) * a; this.embers.visible = this.ash.value > .01 && !title; this.mist.value = n.mist * (.8 + .2 * Math.sin(t * .13)); this.mistC.value.copy(n.mistC); this.fogs.visible = n.mist > .03 && !title;
     // Lightning a long way off, thunder some time after
     if (w.storm > .5 && g && g.state === 'play' && (this.next -= dt) < 0) { this.next = rand(6, 15); this.flashN = 0; const far = rand(.5, 2.4), S = g.sound; if (S.on) { S.hiss(420, 60, rand(1.8, 3), .3 / (1 + far * .5), { type: 'lowpass', a: .12, at: far, wet: .9 }); S.tone(58, 30, 1.8, .16 / (1 + far * .4), { a: .1, at: far, wet: .7 }); } } this.flashN += dt; const f = this.flashN; this.flash = this.still ? 0 : f < .07 ? 1 : f < .13 ? .15 : f < .2 ? .75 : Math.max(0, .75 * Math.exp(-(f - .2) * 7) - .003);
-    const F = this.flash; this.hemi.color.copy(n.sky).lerp(C1, F * .6); this.hemi.groundColor.copy(n.gnd); this.hemi.intensity = n.hemi * (1 + F * 1.3); this.key.color.copy(n.sun).lerp(C1, F * .7); this.key.intensity = n.key + F * 2.3; this.scene.fog.color.copy(n.fog); this.scene.fog.near = n.near + air * .35; this.scene.fog.far = n.far + air; this.scene.background.copy(n.fog).multiplyScalar(.75).lerp(C1, F * .08); this.renderer.toneMappingExposure = n.exp; U.sky.value.copy(n.sky).multiplyScalar(.14 + F * .8);
+    const F = this.flash; this.hemi.color.copy(n.sky).lerp(C1, F * .6); this.hemi.groundColor.copy(n.gnd); this.hemi.intensity = n.hemi * (1 + F * 1.3); this.key.color.copy(n.sun).lerp(C1, F * .7); this.key.intensity = n.key + F * 2.3; this.scene.fog.color.copy(n.fog); this.scene.fog.near = n.near + air * .35; this.scene.fog.far = n.far + air; this.scene.background.copy(n.fog).multiplyScalar(.75).lerp(C1, F * .08); this.renderer.toneMappingExposure = n.exp; U.beam.value.set(n.beam.r, n.beam.g, n.beam.b, title || g?.world?.houses?.in ? 0 : n.ray); U.beamAt.value.set(x, z); U.sky.value.copy(n.sky).multiplyScalar(.14 + F * .8);
     // The sound of it: rain in short overlapping breaths, wind in the open
     if (g?.sound.on && g.state === 'play' && (this.amt -= dt) < 0) { this.amt = .7; const S = g.sound; if (V.x > .06) S.hiss(2600, 2200, 1.5, .045 * V.x, { q: .35, a: .5, wet: .1 }); const wd = V.y * .5 + U.gust.value; if (wd > .12) S.hiss(rand(260, 420), rand(300, 620), 1.9, .05 * wd, { q: .9, a: .8, to: 240, wet: .4 }); if (V.w > .3 && Math.random() < .25) { const q = [880, 1108, 1318, 1660][Math.random() * 4 | 0]; S.tone(q, q, 2.2, .012, { a: .3, wet: 1 }); } }
   }

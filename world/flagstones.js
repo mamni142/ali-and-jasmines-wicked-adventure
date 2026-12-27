@@ -4,9 +4,10 @@ import { attribute, varying, positionWorld, normalWorld, cameraViewMatrix, trans
 import { U, noiseTex, canopy, PREMULT, ridge, shrineLight } from '../engine/shaders.js';
 import { rng, noise3, TAU } from '../engine/util.js';
 import { burnAt, scar } from './burn.js';
-import { SIZE, HALF, TOWN, HEARTS, walk, roadAt, biomeAt } from './worldMap.js';
+import { SIZE, HALF, TOWN, SIGHTS, WOODX, WOODZ, WOOD, walk, roadAt, biomeAt } from './worldMap.js';
 export const FROST = 0, FIRE = 1, STORM = 2, ASTRAL = 3, PLAIN = 4;
-export const ASHEN = { x: -61, z: 24, r: 31 };
+export const ASHEN = { x: WOODX, z: WOODZ, r: WOOD + 1 };
+const floors = SIGHTS.filter(s => s.floor);
 /** Whose stone lies here. */
 export const stoneKind = (x, z) => { const [f, s, a] = biomeAt(x, z); return f > .5 ? FROST : s > .5 ? STORM : a > .5 ? ASTRAL : Math.hypot(x - ASHEN.x, z - ASHEN.z) < ASHEN.r + noise3(x * .12, 3, z * .12) * 4 ? FIRE : PLAIN; };
 
@@ -23,13 +24,13 @@ export class Flagstones {
   /** 0..1: the roads whole in the middle and gappy at the sides, and the floors of what once stood here. */
   want(x, z, r) {
     if (walk(x, z) > -.35 || Math.hypot(x, z) < 25 || Math.hypot(x - TOWN.x, z - TOWN.z) < TOWN.r + 1 || !this.free(x, z, r)) return 0;
-    const d = roadAt(x, z) + noise3(x * .55, 8, z * .55) * .55, old = noise3(x * .1, 40, z * .1) + noise3(x * .37, 12, z * .37) * .22;
+    const d = roadAt(x, z) + noise3(x * .55, 8, z * .55) * .55, n2 = noise3(x * .37, 12, z * .37) * .22, old = Math.max(noise3(x * .1, 40, z * .1) + n2, ...floors.map(s => (s.floor - Math.hypot(x - s.x, z - s.z)) * .3 + .33 + n2)); // whatever stood at the sights had a floor once
     return d < 1.75 ? .95 : d < 2.5 ? .6 : old > .33 && walk(x, z) < -1 ? .86 : old > .24 && walk(x, z) < -1 ? .4 : 0;
   }
   voronoi(kind, s, jit) {
     const R = this.R, n = Math.ceil(SIZE / s), P = []; for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) P.push([(i + .5 + (R() * 2 - 1) * jit) * s - HALF, (j + .5 + (R() * 2 - 1) * jit) * s - HALF]);
     for (let j = 2; j < n - 2; j++) for (let i = 2; i < n - 2; i++) {
-      const [x, z] = P[j * n + i], roll = R(); if (stoneKind(x, z) !== kind || roll > this.want(x, z, .5)) continue; let q = [[-s, -s], [s, -s], [s, s], [-s, s]]; const gap = .035 + R() * .03;
+      const [x, z] = P[j * n + i], roll = R(); if (walk(x, z) > -.35 || stoneKind(x, z) !== kind || roll > this.want(x, z, .5)) continue; let q = [[-s, -s], [s, -s], [s, s], [-s, s]]; const gap = .035 + R() * .03;
       for (let b = -2; b <= 2; b++) for (let a = -2; a <= 2; a++) { if (!a && !b) continue; const [u, v] = P[(j + b) * n + i + a], dx = u - x, dz = v - z, l = Math.hypot(dx, dz), nx = dx / l, nz = dz / l, D = l / 2 - gap, o = []; for (let k = 0; k < q.length; k++) { const A = q[k], B = q[(k + 1) % q.length], da = A[0] * nx + A[1] * nz - D, db = B[0] * nx + B[1] * nz - D; if (da <= 0) o.push(A); if (da * db < 0) { const t = da / (da - db); o.push([A[0] + (B[0] - A[0]) * t, A[1] + (B[1] - A[1]) * t]); } } q = o; if (q.length < 3) break; }
       if (q.length > 2) this.stone(kind, x, z, this.worn(q, .2, .022), .05 + R() * .03, .03);
     }
@@ -37,7 +38,7 @@ export class Flagstones {
   /** The astral floor is laid in courses, the same courses its ground is painted with. */
   temple() {
     const R = this.R, H = 1.25, L = 2; for (let j = 0; j < SIZE / H; j++) for (let i = 0; i < SIZE / L; i++) {
-      const row = j - 88, x = (i - 55 + .5) * L - ((row & 1) ? 1 : 0), z = (row + .5) * H, roll = R(), split = R() < .3; if (stoneKind(x, z) !== ASTRAL || roll > this.want(x, z, .8)) continue;
+      const row = j - Math.round(HALF / H), x = (i - Math.floor(HALF / L) + .5) * L - ((row & 1) ? 1 : 0), z = (row + .5) * H, roll = R(), split = R() < .3; if (walk(x, z) > -.35 || stoneKind(x, z) !== ASTRAL || roll > this.want(x, z, .8)) continue;
       for (const [ox, w] of split ? [[-.5, .5], [.5, .5]] : [[0, 1]]) { const a = w - .055, b = H / 2 - .055; this.stone(ASTRAL, x + ox, z, this.worn([[-a, -b], [a, -b], [a, b], [-a, b]], .07, .008), .055 + R() * .02, .02); }
     }
   }
@@ -49,6 +50,8 @@ export class Flagstones {
       else if (a > .8 && b < .62) this.tufts.push([X, Z, stoneKind(X, Z), .15 + R() * .16]);
     }
   }
+  /** Something flat to walk on that is no stone: planks over ice. */
+  deck(x, z, hx, hz, h) { for (let b = -hz; b < hz; b += C) for (let a = -hx; a < hx; a += C) this.h[((z + b + HALF) / C | 0) * N + ((x + a + HALF) / C | 0)] = h * 1000; }
   /** Break the long edges and round the corners, as feet and frost do. */
   worn(q, cut, chip) {
     const R = this.R, o = []; q = q.filter((a, i) => { const b = q[(i + 1) % q.length]; return Math.hypot(a[0] - b[0], a[1] - b[1]) > .03; }); q.forEach((a, i) => { const b = q[(i + 1) % q.length], l = Math.hypot(b[0] - a[0], b[1] - a[1]), c = Math.min(cut, .12 / l), L = [c, 1 - c]; if (l > .55) L.splice(1, 0, .36 + R() * .1, .6 + R() * .08); for (const t of L) { const k = 1 - chip * R() * 2.4; o.push([(a[0] + (b[0] - a[0]) * t) * k, (a[1] + (b[1] - a[1]) * t) * k]); } }); return o;
