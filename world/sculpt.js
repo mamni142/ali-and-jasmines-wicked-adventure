@@ -3,7 +3,7 @@
 import * as THREE from 'three/webgpu';
 import { rng, noise3, TAU, clamp } from '../engine/util.js';
 const { exp, abs, min, max, floor, hypot, sqrt, cos, sin } = Math;
-const smax = (a, b, k) => { const h = max(k - abs(a - b), 0) / k; return max(a, b) + h * h * k * .25; }, smin = (a, b, k) => -smax(-a, -b, k), step = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
+export const smax = (a, b, k) => { const h = max(k - abs(a - b), 0) / k; return max(a, b) + h * h * k * .25; }, smin = (a, b, k) => -smax(-a, -b, k), step = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 
 /** Beds of uneven thickness: how far each stands out, with a rounded lip above and a shadowed seam below. */
 function strata(R, thick, out) {
@@ -24,6 +24,10 @@ export function mass({ seed = 1, columns, joints = [], bed = .5, out = .1, tilt 
   };
   // the skin: one point in every cell the surface runs through
   const b = [9, -sink - cell, 9, -9, 0, -9]; for (const c of C) { const e = c.r * (1.3 + flare * .8) + .35, l = c.h; b[0] = min(b[0], c.x - e + min(0, c.lx * l)); b[3] = max(b[3], c.x + e + max(0, c.lx * l)); b[2] = min(b[2], c.z - e + min(0, c.lz * l)); b[5] = max(b[5], c.z + e + max(0, c.lz * l)); b[4] = max(b[4], c.h + c.r * .5 + .3); }
+  return skin(f, b, cell, { kind, seen: () => [cr, lit, S.tone, S.seam] });
+}
+/** An even skin over any solid f (below 0 inside) within the box b = [x0, y0, z0, x1, y1, z1]. */
+export function skin(f, b, cell, { kind = 2, seen = () => [2, 0, .5, 0] } = {}) {
   const nx = ((b[3] - b[0]) / cell | 0) + 3, ny = ((b[4] - b[1]) / cell | 0) + 3, nz = ((b[5] - b[2]) / cell | 0) + 3, D = new Float32Array(nx * ny * nz), id = new Int32Array(D.length).fill(-1), P = [], ix = [], at = (i, j, k) => i + nx * (j + ny * k), sx = nx, sz = nx * ny;
   for (let k = 0; k < nz; k++) for (let i = 0; i < nx; i++) for (let j = 0; j < ny; j++) D[at(i, j, k)] = f(b[0] + i * cell, b[1] + j * cell, b[2] + k * cell);
   const O = [0, 1, sx, sx + 1, sz, sz + 1, sz + sx, sz + sx + 1], E = [[0, 1], [2, 3], [4, 5], [6, 7], [0, 2], [1, 3], [4, 6], [5, 7], [0, 4], [1, 5], [2, 6], [3, 7]];
@@ -32,7 +36,7 @@ export function mass({ seed = 1, columns, joints = [], bed = .5, out = .1, tilt 
   for (let k = 1; k < nz - 1; k++) for (let j = 1; j < ny - 1; j++) for (let i = 1; i < nx - 1; i++) { const q = at(i, j, k), u = D[q] < 0; if (u !== D[q + 1] < 0) quad(id[q - sx - sz], id[q - sz], id[q], id[q - sx], !u); if (u !== D[q + sx] < 0) quad(id[q - 1 - sz], id[q - sz], id[q], id[q - 1], u); if (u !== D[q + sz] < 0) quad(id[q - 1 - sx], id[q - sx], id[q], id[q - 1], !u); }
   const n = P.length / 3, N = new Float32Array(n * 3), RIM = new Float32Array(n * 4), AX = new Float32Array(n * 3), TONE = new Float32Array(n), h = cell * .35;
   for (let i = 0; i < n; i++) { let x = P[i * 3], y = P[i * 3 + 1], z = P[i * 3 + 2]; const v = f(x, y, z); let gx = f(x + h, y, z) - f(x - h, y, z), gy = f(x, y + h, z) - f(x, y - h, z), gz = f(x, y, z + h) - f(x, y, z - h); const l = hypot(gx, gy, gz) || 1; gx /= l; gy /= l; gz /= l; const k = clamp(v / max(.5, l / (2 * h)), -cell * .5, cell * .5); x -= gx * k; y -= gy * k; z -= gz * k; P[i * 3] = x; P[i * 3 + 1] = y; P[i * 3 + 2] = z; N.set([gx, gy, gz], i * 3);
-    const open = clamp(f(x + gx * .13, y + gy * .13, z + gz * .13) / .13, 0, 1.4) * .5 + clamp(f(x + gx * .34, y + gy * .34, z + gz * .34) / .34, 0, 1.3) * .5, crest = clamp(1.05 + f(x - gx * .12, y - gy * .12, z - gz * .12) / .12, 0, 1); f(x, y, z); RIM.set([.13 - crest * .3 > 0 ? .13 - crest * .3 + .02 : .005, gx, gy, gz], i * 4); AX.set([10 + clamp(cr, -2, 2), lit * (kind === 2 ? 1 : step(-.1, .35, y)), kind], i * 3); TONE[i] = clamp(.22 + open * .82, .16, 1.12) * (.72 + S.tone * .52) * (1 - S.seam * .22); }
+    const open = clamp(f(x + gx * .13, y + gy * .13, z + gz * .13) / .13, 0, 1.4) * .5 + clamp(f(x + gx * .34, y + gy * .34, z + gz * .34) / .34, 0, 1.3) * .5, crest = clamp(1.05 + f(x - gx * .12, y - gy * .12, z - gz * .12) / .12, 0, 1); f(x, y, z); RIM.set([.13 - crest * .3 > 0 ? .13 - crest * .3 + .02 : .005, gx, gy, gz], i * 4); const [cr, lit, tone, seam] = seen(); AX.set([10 + clamp(cr, -2, 2), lit * (kind === 2 ? 1 : step(-.1, .35, y)), kind], i * 3); TONE[i] = clamp(.22 + open * .82, .16, 1.12) * (.72 + tone * .52) * (1 - seam * .22); }
   const g = new THREE.BufferGeometry(); for (const [k, a, s] of [['position', new Float32Array(P), 3], ['normal', N, 3], ['rim', RIM, 4], ['axis', AX, 3], ['tone', TONE, 1]]) g.setAttribute(k, new THREE.BufferAttribute(a, s)); g.setIndex(ix); g.userData.mass = true; return g;
 }
 

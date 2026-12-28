@@ -4,9 +4,10 @@ import * as THREE from 'three/webgpu';
 import { M, V, rock, slab, tube, facet } from './props.js';
 import { mass, talus, boulder } from './sculpt.js';
 import { rng, noise3, TAU, lerp, clamp } from '../engine/util.js';
-import { HALF, SIZE, TOWN, HEARTS, SIGHTS, WOOD, wooded, walk, roadAt, biomeAt, heightAt } from './worldMap.js';
+import { HALF, SIZE, TOWN, HEARTS, CLEARINGS, WOOD, wooded, walk, roadAt, biomeAt, heightAt } from './worldMap.js';
 import { WELLS } from './wells.js';
 import { stoneKind, FIRE } from './flagstones.js';
+import { greatsword } from './colossi.js';
 const { sin, cos, PI } = Math, range = (n, f) => Array.from({ length: n }, (_, i) => f(i)), round = (rx, rz) => (a, q) => [cos(a) * rx * q, sin(a) * rz * q];
 const DUSK = 0x4c4774, GOLD = 0xb8862e, ICE = 0x8fc6ee;
 const spike = (B, x, y, z, h, r, rx, rz, c, glow, turn = 0) => { const m = M(x, y, z, rx, turn, rz); B.add(facet(new THREE.CylinderGeometry(r * .72, r, h * .7, 6, 1).translate(0, h * .35, 0), m, 6), null, c, { flat: 1, glow, vary: .2 }).add(facet(new THREE.ConeGeometry(r * .72, h * .3, 6, 1).translate(0, h * .85, 0), m, 6), null, new THREE.Color(c).lerp(new THREE.Color(0xffffff), .2), { flat: 1, glow: glow * 1.1, vary: .2 }); };
@@ -24,11 +25,7 @@ export function defineWonders(kit) {
   }, { reach: 5 });
   // Frostveil: a sword some giant left standing, ice grown up its blade
   kit.part('w_sword', B => {
-    const s = new THREE.Shape([[-.34, 0], [-.3, 3.6], [0, 4.0], [.3, 3.6], [.34, 0]].map(p => new THREE.Vector2(...p))); const m = M(0, 0, 0, .1, .35, -.16);
-    B.add(new THREE.ExtrudeGeometry(s, { depth: .07, bevelEnabled: true, bevelThickness: .06, bevelSize: .06, bevelSegments: 2 }).rotateZ(PI).translate(0, 3.4, -.035), m, 0x7ea2d4, { disp: .012, freq: 3 }).add(slab(.12, 2.9, .2, .03), m.clone().multiply(M(0, 1.7, 0)), 0x5c7698, {});
-    B.add(slab(1.9, .24, .34, .08), m.clone().multiply(M(0, 3.5, 0)), 0x5a6f92, { disp: .015 }); for (const q of [-1, 1]) B.add(new THREE.OctahedronGeometry(.22, 1), m.clone().multiply(M(q * .98, 3.5, 0)), GOLD, {});
-    B.add(tube([V(0, 3.6, 0), V(0, 4.2, 0), V(0, 4.75, 0)], .11, .1, 10, 10), m, 0x3a3550, { disp: .012, freq: 9 }).add(new THREE.IcosahedronGeometry(.2, 2), m.clone().multiply(M(0, 4.92, 0)), 0x5ab8f0, { glow: .4 });
-    for (let i = 0; i < 5; i++) B.add(slab(.16, .05, .03, .008), m.clone().multiply(M(0, .9 + i * .46, .13, 0, 0, i % 2 ? .6 : -.5)), 0x8fe4ff, { glow: 1.5, vary: 0 });
+greatsword(B, M(0, -.35, 0, .1, .35, -.16, .82));
     const R = rng(17); for (let i = 0; i < 13; i++) { const a = i * 2.4, q = .3 + Math.sqrt(i / 13) * .95; spike(B, cos(a) * q, -.08, sin(a) * q * .9, 1.6 - q * .75 + R() * .5, .2 - q * .07, sin(a) * (.12 + q * .3), -cos(a) * (.12 + q * .3), i % 2 ? 0x5aa6dc : ICE, .26, a); }
     talus(B, M, rng(18), round(1.9, 1.5), 16, [0x9cb6d2, 0x86a0c0], .08);
   }, { reach: 4 });
@@ -55,10 +52,10 @@ export function defineWonders(kit) {
     B.at = null; [[-.95, 1.25, .2], [-.72, 1.5, .13], [.6, 1.3, .24], [.86, 1.1, .16], [.1, 1.42, .14]].forEach(([x, z, h]) => B.add(new THREE.CylinderGeometry(.055, .065, h, 9), M(x, h / 2, z), 0xe6d8b8, {}).add(new THREE.ConeGeometry(.026, .1, 7), M(x, h + .06, z), 0xffc060, { glow: 2 })); talus(B, M, rng(33), round(1.6, 1.3), 18, [0x6f7186, 0x85776f], .08);
   }, { reach: 3 });
   // Undergrowth
-  kit.part('fern', B => { const R = rng(5); for (let i = 0; i < 10; i++) frond(B, 0, 0, i / 10 * TAU + R() * .3, .5 + R() * .22, .075, .3 + R() * .14, i % 3 ? 0x2f5f42 : 0x3d7048, { saw: 1 }); }, { reach: 1, shadow: false });
-  kit.part('bracken', B => { const R = rng(6); for (let i = 0; i < 9; i++) frond(B, 0, 0, i / 9 * TAU + R() * .3, .5 + R() * .25, .08, .3 + R() * .12, [0xa84a1c, 0xc06a20, 0x7a3418][i % 3], { saw: 1 }); }, { reach: 1, shadow: false });
+  kit.part('fern', B => { const R = rng(5); for (let i = 0; i < 10; i++) frond(B, 0, 0, i / 10 * TAU + R() * .3, .5 + R() * .22, .075, .3 + R() * .14, i % 3 ? 0x2f5f42 : 0x3d7048, { saw: 1 }); }, { reach: 1, shadow: false, soft: 1 });
+  kit.part('bracken', B => { const R = rng(6); for (let i = 0; i < 9; i++) frond(B, 0, 0, i / 9 * TAU + R() * .3, .5 + R() * .25, .08, .3 + R() * .12, [0xa84a1c, 0xc06a20, 0x7a3418][i % 3], { saw: 1 }); }, { reach: 1, shadow: false, soft: 1 });
   kit.part('twigs', B => { const R = rng(7); for (let i = 0; i < 6; i++) { const a = R() * TAU, x = (R() - .5) * .6, z = (R() - .5) * .5, l = .22 + R() * .3; B.add(tube([V(x, .03, z), V(x + cos(a) * l * .5, .07 + R() * .04, z + sin(a) * l * .5), V(x + cos(a + .3) * l, .03, z + sin(a + .3) * l)], .02, .008, 6, 5), null, i % 2 ? 0x4b362a : 0x6a4c36, { bark: 1 }); } for (let i = 0; i < 4; i++) { const s = .04 + R() * .05; B.add(rock(s, 1), M((R() - .5) * .8, s * .4, (R() - .5) * .7, R(), R(), 0, 1, .7, 1), 0x6f7186, {}); } }, { reach: 1, shadow: false });
-  kit.part('rime', B => { const R = rng(9); for (let i = 0; i < 9; i++) { const a = i * 2.4, q = Math.sqrt(i / 9) * .28; spike(B, cos(a) * q, -.02, sin(a) * q, .12 + R() * .2, .028, sin(a) * .5, -cos(a) * .5, i % 2 ? 0xcfeaff : ICE, .3, a); } }, { reach: 1, shadow: false });
+  kit.part('rime', B => { const R = rng(9); for (let i = 0; i < 9; i++) { const a = i * 2.4, q = Math.sqrt(i / 9) * .28; spike(B, cos(a) * q, -.02, sin(a) * q, .12 + R() * .2, .028, sin(a) * .5, -cos(a) * .5, i % 2 ? 0xcfeaff : ICE, .3, a); } }, { reach: 1, shadow: false, soft: 1 });
   kit.part('fulgur', B => { const R = rng(10); for (let i = 0; i < 5; i++) { const a = i * 1.35, l = .28 + R() * .24, x = cos(a) * .08, z = sin(a) * .08; B.add(tube([V(x, -.03, z), V(x + cos(a) * l * .3, l * .5, z + sin(a) * l * .3), V(x + cos(a + .8) * l * .5, l, z + sin(a + .8) * l * .5)], .035, .012, 7, 6), null, 0x4a5068, { disp: .008, freq: 9 }).add(new THREE.SphereGeometry(.02, 6, 5), M(x + cos(a + .8) * l * .5, l, z + sin(a + .8) * l * .5), 0x8fe8ff, { glow: 1.6 }); } }, { reach: 1, shadow: false });
   kit.part('tiles', B => { const R = rng(11); for (let i = 0; i < 6; i++) { const s = .1 + R() * .14; B.add(slab(s * 1.4, .06, s, .012), M((R() - .5) * .9, .03, (R() - .5) * .8, (R() - .5) * .3, R() * 6, (R() - .5) * .3), i % 3 ? 0x5e5888 : GOLD, { disp: .008 }); } B.add(new THREE.OctahedronGeometry(.05, 0), M(.1, .12, .1), 0xffe6a8, { glow: 1.3 }); }, { reach: 1, shadow: false });
 }
@@ -67,17 +64,27 @@ const KIND = (x, z) => { const [f, s, a] = biomeAt(x, z); return f > .5 ? 'frost
 const WONDER = { autumn: ['w_root', 5, 1.5], frost: ['w_sword', 6, 1.25], storm: ['w_rod', 6, 1.15], astral: ['w_dial', 5, 2.1], old: ['w_face', 7, 1.35] };
 const GROWTH = { autumn: ['bracken', 'twigs', 'bracken'], frost: ['rime', 'rime', 'twigs'], storm: ['fulgur', 'twigs', 'twigs'], astral: ['tiles', 'tiles', 'fulgur'], old: ['fern', 'fern', 'twigs'] };
 /** Last of all: into the gaps the rest has left. */
-export function sowWonders({ tile, kit, solid, houses, wares, stones, low }) {
+export function sowWonders({ tile, kit, solid, houses, wares, stones, low, first }) {
   const R = rng(4242), taken = [], tall = [...kit.parts].filter(([n]) => /^(trunk|char|pine|spire|cliff|mono|pillar|arch|snag|relic|shard)/.test(n)).flatMap(([, p]) => p.list), big = [...kit.parts].filter(([n]) => !/^(aster|caps|heather|frostbell|starbloom)$/.test(n)).flatMap(([, p]) => p.list.map(l => [l[0], l[2], p.reach > 1 ? 1.1 * l[3] : .5])), free = (x, z, m) => !big.some(q => Math.abs(q[0] - x) < q[2] + m && Math.hypot(q[0] - x, q[1] - z) < q[2] + m), left = Object.fromEntries(Object.entries(WONDER).map(([k, w]) => [k, w[1]]));
-  for (let i = 0; i < 34000 && Object.values(left).some(Boolean); i++) {
+  const large = [...kit.parts].filter(([, p]) => p.reach > 1).flatMap(([, p]) => p.list.map(l => [l[0], l[2], Math.min(2.2, p.reach * .5) * l[3]]));
+  first?.({ taken, tall, free: (x, z, m) => !large.some(q => Math.hypot(q[0] - x, q[1] - z) < q[2] + m) });
+  for (let i = 0; i < 54000 && Object.values(left).some(Boolean); i++) {
     const x = (R() - .5) * (SIZE - 24), z = (R() - .5) * (SIZE - 24), k = KIND(x, z); if (!left[k]) continue; const [n, , r] = WONDER[k], d = walk(x, z), rd = roadAt(x, z);
-    if (d > -1 || rd < 3.6 + r || rd > 10 || Math.hypot(x, z) < 25 || Math.hypot(x - TOWN.x, z - TOWN.z) < TOWN.r + 3 || HEARTS.some(h => Math.hypot(x - h.x, z - h.z) < h.r + 2.5) || WELLS.some(w => Math.hypot(x - w.x, z - w.z) < 4 + r) || SIGHTS.some(s => Math.hypot(x - s.x, z - s.z) < s.r + r) || houses.under(x, z, 3) || !free(x, z, r) || tall.some(q => Math.abs(q[0] - x) < r + 2.6 && q[2] - z > -1.5 && q[2] - z < 8.5) || taken.some(t => Math.hypot(t[0] - x, t[1] - z) < 24)) continue;
+    if (d > -1 || rd < 3.6 + r || rd > 10 || Math.hypot(x, z) < 25 || Math.hypot(x - TOWN.x, z - TOWN.z) < TOWN.r + 3 || HEARTS.some(h => Math.hypot(x - h.x, z - h.z) < h.r + 2.5) || WELLS.some(w => Math.hypot(x - w.x, z - w.z) < 4 + r) || CLEARINGS.some(s => Math.hypot(x - s.x, z - s.z) < s.r + r) || houses.under(x, z, 3) || !free(x, z, r) || tall.some(q => Math.abs(q[0] - x) < r + 2.6 && q[2] - z > -1.5 && q[2] - z < 8.5) || taken.some(t => Math.hypot(t[0] - x, t[1] - z) < 24)) continue;
     taken.push([x, z]); left[k]--; const yaw = (R() - .5) * .7, s = .95 + R() * .15, l = [x, heightAt(x, z), z]; kit.put(n, ...l, s, yaw, { cap: k === 'frost' ? 1 : k === 'autumn' && stoneKind(x, z) === FIRE ? 2 : 0 });
     if (n === 'w_root' || n === 'w_dial') { const w = n === 'w_root' ? 2.6 : 2.2; for (const q of [-1, 1]) solid({ x: x + cos(yaw) * w * q * s, z: z - sin(yaw) * w * q * s, r: .75, h: 2.5 }); if (n === 'w_dial') solid({ x, z, r: .55, h: 2 }); } else solid({ x, z, r: r * .85, h: 3 }); big.push([x, z, r + 1]); tile(x, z).pools.push([x, l[1], z, r * 1.7]);
   }
-  const grid = new Set(), n = low ? 11000 : 24000; for (let i = 0; i < n; i++) {
-    const x = (R() - .5) * (SIZE - 10), z = (R() - .5) * (SIZE - 10), d = walk(x, z), k = KIND(x, z), c = noise3(x * .16, 21, z * .16), key = (x / 1.1 | 0) + ',' + (z / 1.1 | 0); if (d > 2 || c < (d > -1.6 ? -.4 : -.1) || grid.has(key) || Math.hypot(x, z) < 23 || roadAt(x, z) < 2.4 || stones.at(x, z) || wares.under(x, z) || houses.under(x, z, .6) || Math.hypot(x - TOWN.x, z - TOWN.z) < TOWN.r || HEARTS.some(h => Math.hypot(x - h.x, z - h.z) < 11.4)) continue;
+  const grid = new Set(), n = low ? 14000 : 32000; for (let i = 0; i < n; i++) {
+    const x = (R() - .5) * (SIZE - 10), z = (R() - .5) * (SIZE - 10), d = walk(x, z), k = KIND(x, z), c = noise3(x * .16, 21, z * .16), key = (x / 1.1 | 0) + ',' + (z / 1.1 | 0); if (d > 2 || c < (d > -1.6 ? -.4 : -.1) || grid.has(key) || taken.some(t => t[2] && Math.hypot(t[0] - x, t[1] - z) < t[2]) || Math.hypot(x, z) < 23 || roadAt(x, z) < 2.4 || stones.at(x, z) || wares.under(x, z) || houses.under(x, z, .6) || Math.hypot(x - TOWN.x, z - TOWN.z) < TOWN.r || HEARTS.some(h => Math.hypot(x - h.x, z - h.z) < 11.4)) continue;
     grid.add(key); const g = GROWTH[k][R() * 3 | 0]; kit.put(stoneKind(x, z) === FIRE && g === 'bracken' && R() < .4 ? 'twigs' : g, x, heightAt(x, z), z, .75 + R() * .6, R() * TAU, { cap: g === 'rime' ? 2 : 0 });
   }
   return taken;
+}
+/** Spores over the glowing mushrooms near the hero: they rise, hang a while and are gone. */
+export class Spores {
+  constructor(kit) { this.kit = kit; this.near = []; this.t = 0; }
+  update(dt, fx, px, pz) {
+    if (!fx) return; if ((this.t -= dt) < 0) { this.t = .7; this.near = [['moonbell', 0x7fffe0], ['violetcap', 0xd09aff]].flatMap(([n, c]) => (this.kit.parts.get(n)?.list || []).filter(l => Math.abs(l[0] - px) < 12 && Math.abs(l[2] - pz) < 9).map(l => [l[0], l[1], l[2], c])); }
+    const n = this.near.length; if (!n || Math.random() > dt * Math.min(16, n * 2.2)) return; const [x, y, z, c] = this.near[Math.random() * n | 0], a = Math.random() * TAU, r = Math.random() * .4; fx.embers(x + cos(a) * r, y + .3, z + sin(a) * r, 1, c, { speed: .1, up: .28, g: -.03, life: 2.4 + Math.random() * 1.8, size: .012 + Math.random() * .014, drag: .4 });
+  }
 }

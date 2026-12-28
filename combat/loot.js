@@ -1,5 +1,6 @@
 // What can be found and worn: five tiers, seven places on the body, rolled bonuses, named legends. Rules only; the look lives elsewhere.
 import { rand, pick, clamp } from '../engine/util.js';
+import { Gifts } from './gifts.js';
 
 /** How much every level adds to a piece, and where it stops. */
 const GROW = .05, TOP = 30;
@@ -36,9 +37,23 @@ export const LEGENDS = {
   wintercrown: { slot: 'hat', name: ['Crown of the Long Night', 'Veil of the Long Night'], text: 'A foe that strikes you is frozen where it stands. Bosses are only slowed.', dye: 0x3f7f9e }, stormwing: { slot: 'cloak', name: ["Vaelen's Broken Wing", "Vaelen's Broken Wing"], text: 'A dash leaves a bolt behind that leaps through up to four foes.', dye: 0x2b4a9a },
   raven: { slot: 'cloak', name: ['Mantle of the First Raven', 'Robe of the First Raven'], text: 'Your first hit on an unhurt foe is always critical.', dye: 0x241f33 }, tailwind: { slot: 'boots', name: ['The Wind at Your Heels', 'The Wind at Your Heels'], text: 'You move faster the longer no blow lands on you, up to 20% after 8 seconds.', dye: 0x4f8a86 },
   grimheart: { slot: 'amulet', name: ["Grimbark's Smouldering Heart", "Grimbark's Smouldering Heart"], text: 'Foes close to you burn 50% harder, and while one of them burns you take 15% less damage.', dye: 0xa33c16 }, eye: { slot: 'amulet', name: ['The Eye in the Well', 'The Eye in the Well'], text: 'Every hit on a foe makes the next one 2% stronger, up to 20%. After 3 seconds the Eye forgets.', dye: 0x2f7a62 },
-  knot: { slot: 'ring', name: ['The Handfast Knot', 'The Handfast Knot'], text: 'Critical hits deal 30% of their damage to the nearest other foe as well.', dye: 0x8e2f4e }, ember: { slot: 'ring', name: ['The Ember That Would Not Die', 'The Ember That Would Not Die'], text: 'A blow that should end you leaves a fifth of your health and bursts into flame. Once every 2 minutes.', dye: 0xd0541e } };
-/** What each guardian of the four countries carries, and nobody else. */
-export const BOSS_LEGEND = { autumn: 'grimheart', frost: 'wintercrown', storm: 'stormwing', astral: 'architect' };
+  knot: { slot: 'ring', name: ['The Handfast Knot', 'The Handfast Knot'], text: 'Critical hits deal 30% of their damage to the nearest other foe as well.', dye: 0x8e2f4e }, ember: { slot: 'ring', name: ['The Ember That Would Not Die', 'The Ember That Would Not Die'], text: 'A blow that should end you leaves a fifth of your health and bursts into flame. Once every 2 minutes.', dye: 0xd0541e },
+  toll: { slot: 'staff', name: ['Undersong, the Drowned Clapper', 'Undersong, the Drowned Clapper'], text: 'A signature spell leaves a sunken bell behind. It tolls a moment later, deals 24 damage in your element and draws foes to it.', dye: 0x1f7a70 }, vane: { slot: 'staff', name: ['Fourwinds, the Restless Vane', 'Fourwinds, the Restless Vane'], text: 'Change element and your next primary spell brings the great third one of the element you left with it. Once every 4 seconds.', dye: 0x3f6a94 },
+  visor: { slot: 'hat', name: ['The Hollow Visor', 'The Hollow Visor'], text: 'No single blow can take more than 15% of your full health.', dye: 0x9c1626 }, candles: { slot: 'hat', name: ['The Vigil Brim', 'The Vigil Crown'], text: 'Defeated foes and critical hits light a candle, at most one a second. With all seven lit, your next signature spell bursts into flame for 60 damage.', dye: 0x4a2f6a },
+  undertow: { slot: 'cloak', name: ['Shroud of the Drowned Choir', 'Shroud of the Drowned Choir'], text: '30% of every blow sinks, and is felt slowly over 4 seconds. Defeating a foe washes away what is left. It can never be what ends you.', dye: 0x175a5c }, crane: { slot: 'cloak', name: ['Mantle of a Thousand Folds', 'Robe of a Thousand Folds'], text: 'Three paper cranes circle you. Each catches one shot meant for you, flies at a foe for 10 damage and is folded anew after 5 seconds.', dye: 0x8a3044 },
+  gilt: { slot: 'boots', name: ["Aldric's Last March", "Aldric's Last March"], text: 'Dash through a foe to set lantern fire to it. It burns, and takes 12% more damage for 4 seconds. Once every 6 seconds for each foe.', dye: 0x8e1522 }, miles: { slot: 'boots', name: ["The Cartographer's Soles", "The Cartographer's Soles"], text: 'For every 8 paces walked, your next primary spell is the great third one.', dye: 0x7a4f2c },
+  minute: { slot: 'amulet', name: ['The Borrowed Minute', 'The Borrowed Minute'], text: 'Your ultimate gives back the health you lost in the last 6 seconds, up to 30% of all you have. Once every 20 seconds.', dye: 0xb84a6e }, tortoise: { slot: 'amulet', name: ['Old Unhurried', 'Old Unhurried'], text: 'After 4 seconds without a blow you mend 2 health a second, and the next blow is a third weaker.', dye: 0x2f7a68 },
+  viper: { slot: 'ring', name: ['The Patient Creditor', 'The Patient Creditor'], text: 'Your great third primary spell costs 1 health and hits 70% harder. Below 30% health the serpent asks for nothing and gives nothing.', dye: 0xb01430 }, firefly: { slot: 'ring', name: ['Ember in Amber', 'Ember in Amber'], text: 'A firefly keeps you company. Every 6 seconds it stings the nearest foe with the element that comes after yours.', dye: 0xc87a1c } };
+/** One line for whoever holds a legend up to the light. */
+export const LORE = {
+  echo: 'It has never once been interrupted.', storm: 'The mountain is still a little shorter on that side.', comet: 'It asks only that you hold still and trust it.', architect: 'Every tower he drew still stands. He never drew a door.', toll: 'The village went under at evensong. The bell saw no reason to stop.', vane: 'It has pointed at every storm there is, and apologised to none.',
+  moth: 'Twelve of them are asleep. Nobody has found the other one.', owl: 'It watched its last owner leave. It is watching the next.', wintercrown: 'She wore it for one night. The night has not finished.', visor: 'Someone still polishes it. There is nobody inside to thank them.', candles: 'Lit for the ones who were late coming home.',
+  stag: 'The heart was gone long before the hunters came.', dusk: 'Spun between the last light and the first excuse.', stormwing: 'He fell for three days and was angry for all of them.', raven: 'It stole the dark first and the sun afterwards.', undertow: 'If you hold your breath, you can hear the second verse.', crane: 'Every one of them was a letter, once. None were sent.',
+  road: 'The road ended here. Whoever wore these did not.', tailwind: 'Something has been trying to catch up with you, kindly.', gilt: 'They were polished for a parade that turned into a war.', miles: 'The river on the left heel has moved twice since.',
+  lamp: 'Somebody left it burning, so that somebody could find the way.', star: 'The first one fell. This one was pushed.', grimheart: 'It was a forest. It remembers every axe.', eye: 'Drop a coin in and it looks up.', minute: 'It is due back. It has always been due back.', tortoise: 'It has outlived eleven owners by not hurrying.',
+  pyre: 'I will keep you warm, he wrote. He was precise about it.', tide: 'Hold it to your ear and it listens.', miser: 'Untie it and everything you ever owed comes due.', knot: 'Two hands, one thread, and no agreement on who let go.', ember: 'It has been put out nine times. It counts.', viper: 'It holds the stone for you. It keeps the interest.', firefly: 'Asleep since before there were roads. Mostly.' };
+/** What each guardian carries, and nobody else. */
+export const BOSS_LEGEND = { autumn: 'grimheart', frost: 'wintercrown', storm: 'stormwing', astral: 'architect', tide: ['toll', 'undertow'], gild: ['visor', 'gilt'] };
 
 /** Four pieces that were made for each other. Two of them wake the first gift, all four the second. */
 export const SETS = {
@@ -47,18 +62,24 @@ export const SETS = {
   winter: { name: 'Winterborn', el: 'frost', dye: 0x2b88a8, two: { armor: 35 }, text2: '+35 Armor', text4: 'You take 20% less damage from every blow, and frozen foes take 15% more.', four: s => { s.taken *= .8; s.frozenDmg += .15; } },
   astral: { name: 'Astral Weave', el: 'arcane', dye: 0x7a35b8, two: { arcane: 20 }, text2: '+20% Arcane Damage', text4: 'Talent spells return 20% sooner, and signature spells 12% sooner.', four: s => { s.artCd = (s.artCd || 1) * .8; s.sigCd *= .88; } },
   raven: { name: 'Ravenfeather', el: null, dye: 0x2b2740, two: { critDmg: 25 }, text2: '+25% Crit Damage', text4: 'Each critical hit gathers a feather for 4 seconds. Every feather, up to five, gives 3% more damage.', four: s => { s.flock = .03; } },
-  hearth: { name: 'Hearthkeeper', el: null, dye: 0x8a4a22, two: { hp: 40 }, text2: '+40 Max Health', text4: 'Defeated foes give back 3 health. So does a signature spell, once every 4 seconds.', four: s => { s.hearth = 3; } } };
-export const PIECES = ['staff', 'hat', 'cloak', 'boots'], PIECE = { staff: ['Staff', 'Staff'], hat: ['Hat', 'Hood'], cloak: ['Mantle', 'Robe'], boots: ['Boots', 'Boots'] };
+  hearth: { name: 'Hearthkeeper', el: null, dye: 0x8a4a22, two: { hp: 40 }, text2: '+40 Max Health', text4: 'Defeated foes give back 3 health. So does a signature spell, once every 4 seconds.', four: s => { s.hearth = 3; } },
+  // Pairs: a pendant and a ring. There is only one neck, so nobody wears two of them
+  wolf: { name: 'Wolfmoon', el: null, kinds: ['amulet', 'ring'], dye: 0x5a78b0, two: { critDmg: 12 }, text2: '+12% Crit Damage', text4: 'Your first hit after a dash is always critical. Once every 3 seconds.', four: s => { s.wolf = true; } },
+  thistle: { name: 'Thistledown', el: null, kinds: ['amulet', 'ring'], dye: 0x9a3fae, two: { armor: 18 }, text2: '+18 Armor', text4: 'A blow that reaches you throws back every foe near you for 12 damage. Once every 4 seconds.', four: s => { s.thistle = true; } },
+  moon: { name: 'Moonwell', el: null, kinds: ['amulet', 'ring'], dye: 0x6a58c4, two: { cast: 5 }, text2: '+5% Cast Speed', text4: 'Changing element brings your signature spells back 1.5 seconds sooner. Once every 5 seconds.', four: s => { s.moon = true; } } };
+export const PIECES = ['staff', 'hat', 'cloak', 'boots'], PIECE = { staff: ['Staff', 'Staff'], hat: ['Hat', 'Hood'], cloak: ['Mantle', 'Robe'], boots: ['Boots', 'Boots'], amulet: ['Pendant', 'Pendant'], ring: ['Ring', 'Ring'] };
+/** Which places a set fills: four for the great ones, two for the pairs. */
+export const piecesOf = id => SETS[id]?.kinds || PIECES;
 /** How many pieces of each set are worn. */
-export const setsOn = on => { const n = {}; for (const k of PIECES) { const s = on[k]?.set; if (s) n[s] = (n[s] || 0) + 1; } return n; };
-const GUARDED = new Set(Object.values(BOSS_LEGEND));
+export const setsOn = on => { const n = {}; for (const k in on) { const s = on[k]?.set; if (s && !(k === 'ring2' && on.ring1?.set === s)) n[s] = (n[s] || 0) + 1; } return n; };
+const GUARDED = new Set(Object.values(BOSS_LEGEND).flat());
 let uid = Date.now() % 1e9;
 export const rollTier = (luck = 1, min = 0) => { const w = TIERS.map((t, i) => i < min ? 0 : t.w * luck ** i); let r = Math.random() * w.reduce((a, b) => a + b); return Math.max(min, w.findIndex(v => (r -= v) < 0)); };
 /** How strong one plain bonus is on a piece of this tier and level. */
 const scale = (tier, lvl) => TIERS[tier].mul * (1 + Math.min(TOP, lvl) * GROW);
 export function roll({ lvl = 1, tier = 0, kind = pick(KINDS), legend, set } = {}) {
-  if (tier > 1 && tier < 4 && PIECES.includes(kind)) { if (set === undefined && Math.random() < (tier === 3 ? .65 : .5)) set = pick(Object.keys(SETS)); } else set = undefined;
-  if (set && !SETS[set]) set = null;
+  if (tier > 1 && tier < 4) { if (set === undefined && Math.random() < (PIECES.includes(kind) ? tier === 3 ? .65 : .5 : tier === 3 ? .45 : .35)) set = pick(Object.keys(SETS).filter(s => piecesOf(s).includes(kind))); } else set = undefined;
+  if (set && !(SETS[set] && piecesOf(set).includes(kind))) set = null;
   if (tier === 4) { if (!LEGENDS[legend]) legend = pick(Object.keys(LEGENDS).filter(k => LEGENDS[k].slot === kind && !GUARDED.has(k))); kind = LEGENDS[legend].slot; } else legend = null;
   const T = TIERS[tier], q = scale(tier, lvl), [names, own] = BASE[kind], st = {}, put = (k, m = 1) => { st[k] = (st[k] || 0) + Math.max(1, Math.round(STATS[k].base * m * q * rand(.85, 1.12))); }, main = pick(own); put(main, 1.45); if (kind === 'cloak') put('hp', .8); if (kind === 'boots') put('armor', .5);
   const pool = Object.keys(STATS).filter(k => k !== main); let first = null; for (let i = 0; i < T.roll; i++) { const k = pool.splice(Math.random() * pool.length | 0, 1)[0]; first ??= k; if (i === 1) st.tail = k; put(k); }
@@ -72,9 +93,9 @@ export const score = it => it ? Object.entries(it.st).reduce((s, [k, v]) => s + 
 
 /** A piece from another version of the game keeps its numbers; only names nobody knows any more are taken off it. */
 const mend = it => { if (!it || typeof it !== 'object') return null; if (it.legend && !LEGENDS[it.legend]) it.legend = null; if (it.set && !SETS[it.set]) delete it.set; if (it.a && !DYE[it.a]) it.a = null; if (it.z && !TAIL[it.z]) it.z = null; if (BASE[it.kind] && !BASE[it.kind][0][it.b]) it.b = 0; return valid(it) ? it : null; };
-const KEY = 'wickwood-gear', BAG = 42, valid = it => it && Number.isFinite(it.lvl) && (!it.a || DYE[it.a]) && (!it.z || TAIL[it.z]) && KINDS.includes(it.kind) && TIERS[it.tier] && it.st && Object.keys(it.st).every(k => STATS[k] && Number.isFinite(it.st[k])) && BASE[it.kind][0][it.b] && (!it.legend || LEGENDS[it.legend]) && (!it.set || SETS[it.set] && PIECES.includes(it.kind));
+const KEY = 'wickwood-gear', BAG = 42, valid = it => it && Number.isFinite(it.lvl) && (!it.a || DYE[it.a]) && (!it.z || TAIL[it.z]) && KINDS.includes(it.kind) && TIERS[it.tier] && it.st && Object.keys(it.st).every(k => STATS[k] && Number.isFinite(it.st[k])) && BASE[it.kind][0][it.b] && (!it.legend || LEGENDS[it.legend]) && (!it.set || SETS[it.set] && piecesOf(it.set).includes(it.kind));
 export class Gear {
-  constructor(g) { this.g = g; this.size = BAG; this.bag = Array(BAG).fill(null); this.on = Object.fromEntries(Object.keys(SLOTS).map(k => [k, null])); this.gold = 0; this.hp = 0; this.fresh = 0; this.load(); }
+  constructor(g) { this.g = g; this.gifts = new Gifts(g); this.size = BAG; this.bag = Array(BAG).fill(null); this.on = Object.fromEntries(Object.keys(SLOTS).map(k => [k, null])); this.gold = 0; this.hp = 0; this.fresh = 0; this.load(); }
   load() { try { const d = JSON.parse(localStorage.getItem(KEY)); if (!d) return; for (const k in this.on) { const it = mend(d.on?.[k]); if (it && this.fits(it, k)) this.on[k] = it; } (d.bag || []).slice(0, BAG).forEach((it, i) => { this.bag[i] = mend(it); }); this.gold = Math.max(0, Math.round(+d.gold) || 0); } catch { } }
   save() { try { localStorage.setItem(KEY, JSON.stringify({ v: 1, on: this.on, bag: this.bag, gold: this.gold })); } catch { } }
   fits(it, slot) { return !!it && slot.replace(/\d/, '') === it.kind; }
@@ -86,12 +107,12 @@ export class Gear {
   /** Lay the worn pieces over the run's own stats. Relics keep writing to g.base. */
   apply() {
     const g = this.g, b = g.talents.over(g.base), s = this.sum(), pass = {}; for (const k in this.on) if (this.on[k]?.legend) pass[this.on[k].legend] = true;
-    g.stats = { ...b, dmg: b.dmg * (1 + s.power / 100), crit: b.crit + s.crit / 100, critDmg: b.critDmg + s.critDmg / 100, cast: 1 + s.cast / 100, speed: b.speed + s.move / 100, taken: b.taken * 100 / (100 + s.armor), react: b.react + (pass.star ? .5 : 0), el: Object.fromEntries(ELS.map(k => [k, b.el[k] + s[k] / 100])), pass }; { const n = setsOn(this.on); for (const k in n) if (n[k] > 3) SETS[k].four(g.stats); } for (const k in LIMIT) g.stats[k] = Math.min(LIMIT[k], g.stats[k]); for (const k in FLOOR) g.stats[k] = Math.max(FLOOR[k], g.stats[k] || 1);
+    g.stats = { ...b, dmg: b.dmg * (1 + s.power / 100), crit: b.crit + s.crit / 100, critDmg: b.critDmg + s.critDmg / 100, cast: 1 + s.cast / 100, speed: b.speed + s.move / 100, taken: b.taken * 100 / (100 + s.armor), react: b.react + (pass.star ? .5 : 0), el: Object.fromEntries(ELS.map(k => [k, b.el[k] + s[k] / 100])), pass }; { const n = setsOn(this.on); for (const k in n) if (n[k] >= piecesOf(k).length) SETS[k].four(g.stats); } g.world?.colossi?.bless(g.stats); for (const k in LIMIT) g.stats[k] = Math.min(LIMIT[k], g.stats[k]); for (const k in FLOOR) g.stats[k] = Math.max(FLOOR[k], g.stats[k] || 1);
     const P = g.player, hp = s.hp + b.hp, d = hp - this.hp; if (d) { this.hp = hp; P.max += d; P.hp = P.dead ? P.hp : clamp(P.hp + d, 1, P.max); } this.dress();
   }
-  dress() { const on = this.on, look = k => on[k] && { cloth: on[k].dye, trim: TIERS[on[k].tier].trim, tier: on[k].tier }; for (const h of this.g.player.heroes) h.rig.wear({ staff: look('staff'), hat: look('hat'), cloak: look('cloak'), boots: look('boots'), amulet: look('amulet'), ring: look('ring1') || look('ring2') }); }
+  dress() { const on = this.on, look = k => on[k] && { cloth: on[k].dye, trim: TIERS[on[k].tier].trim, tier: on[k].tier, el: on[k].el || ELS.reduce((a, q) => (on[k].st[q] || 0) > (on[k].st[a] || 0) ? q : a, null) }; for (const h of this.g.player.heroes) h.rig.wear({ staff: look('staff'), hat: look('hat'), cloak: look('cloak'), boots: look('boots'), amulet: look('amulet'), ring: look('ring1') || look('ring2') }); }
   /** A foe fell: what the newer gifts make of it. */
-  onKill(e) { const g = this.g, P = g.player; if (!P.dead && g.stats.hearth) P.heal(g.stats.hearth); }
+  onKill(e) { const g = this.g, P = g.player; this.gifts.onKill(e); if (!P.dead && g.stats.hearth) P.heal(g.stats.hearth); }
   add(it, at) { const i = at ?? this.bag.indexOf(null); if (i < 0 || this.bag[i]) return false; this.bag[i] = it; this.save(); return true; }
   get full() { return !this.bag.includes(null); }
   equip(i, slot) { const it = this.bag[i]; slot ??= it && this.slotFor(it); if (!it || !this.fits(it, slot)) return false; this.bag[i] = this.on[slot]; this.on[slot] = it; this.done(); return true; }

@@ -58,7 +58,7 @@ body.reveal #title h1{-webkit-mask:linear-gradient(100deg,#000 40%,#0000 60%) 10
 @media(max-width:860px){#title h1 .flourish{margin-left:auto;margin-right:auto}}
 /* The bar of a foe with a name: forged for each of them. --m metal from light to dark, --b what burns inside it */
 #boss{--m1:#f3e6c6;--m2:#b08a55;--m3:#4e3116;--ink:#1b0e07;--halo:#ff9a3c;top:22px;width:min(540px,calc(100vw - 740px))}
-#boss.autumn{--m1:#f0b777;--m2:#96522a;--m3:#34170c;--ink:#160804;--halo:#ff7a2a}#boss.frost{--m1:#f2fbff;--m2:#8db4d2;--m3:#2c4a72;--ink:#0a1626;--halo:#6fd0ff}#boss.storm{--m1:#dfe6ff;--m2:#7d88b4;--m3:#2a3158;--ink:#0b0e20;--halo:#62a8ff}#boss.astral{--m1:#ffe6a6;--m2:#b98238;--m3:#4a2a5e;--ink:#130a22;--halo:#b46cff}
+#boss.autumn{--m1:#f0b777;--m2:#96522a;--m3:#34170c;--ink:#160804;--halo:#ff7a2a}#boss.frost{--m1:#f2fbff;--m2:#8db4d2;--m3:#2c4a72;--ink:#0a1626;--halo:#6fd0ff}#boss.storm{--m1:#dfe6ff;--m2:#7d88b4;--m3:#2a3158;--ink:#0b0e20;--halo:#62a8ff}#boss.astral{--m1:#ffe6a6;--m2:#b98238;--m3:#4a2a5e;--ink:#130a22;--halo:#b46cff}#boss.tide{--m1:#cdeee4;--m2:#4f8f86;--m3:#173f4a;--ink:#04121a;--halo:#3fd8c8}#boss.gild{--m1:#ffe9ae;--m2:#c08a34;--m3:#5a1218;--ink:#160806;--halo:#ffc24a}
 #boss h3{margin:0 -30px 4px;color:#fff1d2;text-shadow:0 1px 2px #0b0612,0 2px 0 var(--ink),0 0 16px color-mix(in srgb,var(--halo) 70%,#0000);text-wrap:balance}#boss h3 span{display:inline-block;white-space:nowrap}#boss h3 b{display:inline-block;font-weight:inherit}
 #bbar{position:relative}#boss .cap{position:absolute;z-index:3;left:-36px;top:50%;width:62px;height:62px;margin-top:-31px;overflow:visible;stroke:var(--ink);stroke-width:1.6;stroke-linejoin:round;filter:drop-shadow(0 2px 3px #000a)}#boss .cap.r{left:auto;right:-36px;scale:-1 1}
 #boss .cap .n{fill:none;stroke:var(--ink);stroke-width:1.2;stroke-linecap:round;opacity:.55}#boss .cap .g{fill:var(--b1)}#boss .cap .w{fill:#fff;stroke:none;opacity:.75}#boss .cap .o{fill:none;stroke:var(--m1);stroke-width:2}
@@ -85,3 +85,16 @@ body.reveal #title h1{-webkit-mask:linear-gradient(100deg,#000 40%,#0000 60%) 10
 @media(max-width:820px){#boss{left:50%;top:198px;width:calc(100vw - 76px)}#boss h3{font-size:24px;margin:0 0 3px}#btitle{margin-bottom:8px}#boss .cap{width:48px;height:48px;margin-top:-24px;left:-28px}#boss .cap.r{right:-28px}#boss.on~#banner{top:max(38%,318px)}}
 @media(max-height:500px){#boss{top:10px}#boss.on~#banner{top:122px}}@media(max-width:820px) and (max-height:500px){#quest{max-width:190px}#boss{left:calc(50% + 34px);width:calc(100vw - 396px)}}
 @media(prefers-reduced-motion:reduce){#boss .gleam,#boss.weak #bpoise>i,#boss.come .frame,#boss.come .cap,#boss.come h3 b,#boss.come #btitle,#boss.come #bpoise,#boss.come s,#boss s u{animation:none!important}#boss s b{transition:none}}
+
+/* Blessings carried from the great relics: a medallion whose rim runs down with the time */
+#bless{position:absolute;right:244px;top:22px;margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:12px;align-items:flex-end}
+#bless li{display:flex;flex-direction:row-reverse;align-items:center;gap:10px;position:relative;animation:blessin .7s cubic-bezier(.2,1.5,.4,1) both}
+#bless i{position:relative;width:46px;height:46px;border-radius:50%;flex:none;display:grid;place-items:center;background:radial-gradient(circle at 50% 38%,#3a2a4c,#130a1c 72%) padding-box;box-shadow:0 0 0 2px #1a0e0a,0 0 0 3.5px #a9762f,0 0 14px color-mix(in srgb,var(--c) 45%,transparent),0 3px 8px #000a}
+#bless i::before{content:"";position:absolute;inset:1px;border-radius:50%;background:conic-gradient(var(--c) calc(var(--k,1)*360deg),#0000 0);-webkit-mask:radial-gradient(circle,#0000 19.5px,#000 20.5px);mask:radial-gradient(circle,#0000 19.5px,#000 20.5px)}
+#bless svg{width:25px;height:25px;fill:var(--c);filter:drop-shadow(0 0 5px var(--c)) drop-shadow(0 1px 0 #0008)}
+#bless span{overflow:hidden;white-space:nowrap;text-align:right;font-size:14px;line-height:1.25;color:#d8c8e0;text-shadow:0 1px 2px #000,0 0 6px #000;animation:blesstext 9s ease both}
+#bless b{display:block;font:600 19px/1.1 "Grenze Gotisch","Palatino Linotype",Georgia,serif;color:#ffe3a0}
+#bless time{position:absolute;right:0;width:46px;bottom:-13px;text-align:center;font-size:12px;font-weight:700;color:#f0dfc0;text-shadow:0 1px 2px #000,0 0 4px #000}
+@keyframes blessin{from{opacity:0;transform:scale(.4)}}@keyframes blesstext{0%,82%{max-width:230px;opacity:1}100%{max-width:0;opacity:0}}
+@media(max-height:820px) and (min-width:821px){#bless{right:220px}}@media(max-width:820px){#bless{right:146px;top:10px;zoom:.7}}
+@media(prefers-reduced-motion:reduce){#bless li{animation:none}}

@@ -2,7 +2,7 @@
 import * as THREE from 'three/webgpu';
 import { M, V, rock, slab, tube, PropBatch } from './props.js';
 import { rng, rand, TAU, smooth, clamp } from '../engine/util.js';
-import { SIZE, SIGHTS, walk, roadAt, biomeAt, isle, HEARTS, TOWN, Grid } from './worldMap.js';
+import { SIZE, CLEARINGS, walk, roadAt, biomeAt, isle, HEARTS, TOWN, Grid } from './worldMap.js';
 import { stoneKind, FIRE } from './flagstones.js';
 import { WELLS } from './wells.js';
 const { sin, cos, PI, hypot, abs, sqrt } = Math, OAK = 0x4a3020, WOOD = 0x7d5433, IRON = 0x34333f, STEEL = 0x6a6c7c, GOLD = 0xd09a3a, COPPER = 0xb8693a, X1 = V(1, 0, 0), Y1 = V(0, 1, 0), Z1 = V(0, 0, 1);
@@ -81,7 +81,7 @@ const TOP = B => { const g = { glow: .07 }; B.add(new THREE.TorusGeometry(.36, .
 const HOME = [['urn', -9.8, 1.6], ['amphora', -10.2, 2.4], ['amphora', 10.3, 1.3], ['urn', -6.9, -8.8], ['urn', 7.3, -8.9], ['amphora', 7.9, -9.6], ['urn', -4.6, 11.4], ['amphora', 6.9, 11], ['urn', 11.4, 7.6], ['urn', 15.4, -6.2], ['amphora', -15.8, -9.2], ['crate', -11.9, 3.1, .4], ['crate', 9.7, -2.1, .2], ['barrel', -7.6, -7.4, .9], ['crate', 12.1, 8.1, 1.2], ['barrel', 5, 12.3, .5], ['crate', -4, 12.7, 2.1], ['barrel', 8.7, -11.6, .3], ['basket', -11.1, 3.9], ['barrel', 10.5, -2.7, 1]];
 /** The clearing's grass is sown before the pots are set out; it asks here first. */
 export const bareHome = (x, z) => HOME.some(h => (h[1] - x) ** 2 + (h[2] - z) ** 2 < .2);
-const SQUARE = [['barrel', -15.6, -3.6], ['barrel', -16.2, -2.9], ['barrel', -9.3, -9.2], ['barrel', 15.6, -3.4], ['barrel', 16, -2.6], ['barrel', 4.2, -11], ['barrel', -7.1, 11], ['barrel', 7.7, 11.2], ['barrel', -3.7, 7.2], ['amphora', -8.2, 11.4], ['basket', -7.5, 10.2], ['basket', 6.8, 10.8], ['amphora', 15.2, -1.9], ['urn', 5, -11.3], ['basket', -3.1, 7.8]];
+const SQUARE = [['barrel', -15.6, -3.6], ['barrel', -16.2, -2.9], ['barrel', -9.3, -9.2], ['barrel', 15.6, -3.4], ['barrel', 16, -2.6], ['barrel', 3.7, -11.5], ['barrel', -7.1, 11], ['barrel', 7.7, 11.2], ['barrel', -3.7, 7.2], ['amphora', -8.2, 11.4], ['basket', -7.5, 10.2], ['basket', 6.8, 10.8], ['amphora', 15.2, -1.9], ['urn', 3.5, -12.4], ['basket', -3.1, 7.8]];
 const SETS = { home: [['urn', 'amphora', 'barrel', 'crate', 'basket'], ['firewood', 'cairn']], fire: [['ashurn', 'warchest', 'ashurn'], ['obsidian', 'rack']], storm: [['stormbarrel', 'stormbarrel', 'crate'], ['totem', 'stakes', 'pylon']], frost: [['frostcrate', 'iceamphora'], ['woodpile', 'icelamp']], astral: [['reliquary', 'tablet', 'reliquary', 'gemchest'], ['astrolabe']] };
 /** Whose country is this, as far as its crockery goes. */
 export const landOf = (x, z) => { const [f, s, a] = biomeAt(x, z); return f > .5 ? 'frost' : s > .5 ? 'storm' : a > .5 ? 'astral' : stoneKind(x, z) === FIRE ? 'fire' : 'home'; };
@@ -93,7 +93,7 @@ export class Breakables {
   place(to) {
     const R = rng(4242); for (const [k, x, z, a] of HOME) this.put(k, x, z, a ?? R() * TAU, .9 + R() * .22); for (const [k, x, z] of SQUARE) this.put(k, TOWN.x + x, TOWN.z + z, R() * TAU, .88 + R() * .2); for (const [k, x, z, a] of [['firewood', -13.2, 1.7, .5], ['cairn', 13.4, 6.4, 0], ['cairn', -9.2, -10.6, 0]]) if (to.free(x, z, 1)) this.fixed(k, x, z, a, .9, to);
     const camps = [], n = {}, open = (x, z, r) => walk(x, z) < -r - .3 && roadAt(x, z) > 2.2 + r && !isle(x, z) && to.free(x, z, r + .15) && this.list.every(u => hypot(u.x - x, u.z - z) > u.r + r + .06) && this.decor.every(q => hypot(q[0] - x, q[1] - z) > q[2] + r + .1);
-    for (let i = 0; i < 60000 && camps.length < 128; i++) { const x = (R() - .5) * (SIZE - 16), z = (R() - .5) * (SIZE - 16); if (walk(x, z) > -1.3) continue; const land = landOf(x, z); if ((n[land] || 0) >= (land === 'home' ? 32 : 24) || hypot(x, z) < 27 || hypot(x - TOWN.x, z - TOWN.z) < TOWN.r + 3 || roadAt(x, z) > 11 || !open(x, z, 1) || HEARTS.some(h => hypot(x - h.x, z - h.z) < 12.5) || WELLS.some(w => hypot(x - w.x, z - w.z) < 4) || SIGHTS.some(s => hypot(x - s.x, z - s.z) < s.r) || camps.some(c => hypot(c[0] - x, c[1] - z) < 9.5)) continue;
+    for (let i = 0; i < 90000 && camps.length < 176; i++) { const x = (R() - .5) * (SIZE - 16), z = (R() - .5) * (SIZE - 16); if (walk(x, z) > -1.3) continue; const land = landOf(x, z); if ((n[land] || 0) >= (land === 'home' ? 56 : 30) || hypot(x, z) < 27 || hypot(x - TOWN.x, z - TOWN.z) < TOWN.r + 3 || roadAt(x, z) > 11 || !open(x, z, 1) || HEARTS.some(h => hypot(x - h.x, z - h.z) < 12.5) || WELLS.some(w => hypot(x - w.x, z - w.z) < 4) || CLEARINGS.some(s => hypot(x - s.x, z - s.z) < s.r) || camps.some(c => hypot(c[0] - x, c[1] - z) < 9.5)) continue;
       const S = SETS[land], c = n[land] = (n[land] || 0) + 1; camps.push([x, z]); if (c % 4) this.fixed(S[1][c % S[1].length], x, z, (R() - .5) * 1.3, .92 + R() * .2, to); const m = 2 + (R() * 3 | 0), a0 = R() * TAU; for (let k = 0, t = 0; k < m && t < 40; t++) { const a = a0 + t * .9 + R() * .4, d = (c % 4 ? 1 : .2) + R() * .75, kind = S[0][(k + c + (R() * 2 | 0)) % S[0].length], s = .84 + R() * .3, X = x + cos(a) * d, Z = z + sin(a) * d; if (!open(X, Z, KINDS[kind].r * s)) continue; this.put(kind, X, Z, /chest|tablet/.test(kind) ? (R() - .5) * 1.2 : R() * TAU, s); k++; } }
     this.camps = camps; return this;
   }

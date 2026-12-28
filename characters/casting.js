@@ -42,9 +42,9 @@ export class Cast {
 }
 
 const E = new THREE.Euler(), a = new THREE.Vector3(), b_ = new THREE.Vector3(), n = new THREE.Vector3(), p = new THREE.Vector3(), Y = new THREE.Vector3(0, 1, 0), C = new THREE.Vector3(), T = new THREE.Vector3(), M1 = new THREE.Matrix4(), M2 = new THREE.Matrix4(), q0 = new THREE.Quaternion(), q1 = new THREE.Quaternion(), pq = new THREE.Quaternion();
-const L1 = .25, L2 = .292, rot = (o, q, w) => { q0.setFromEuler(E.set(o.rx, o.ry, o.rz, 'YXZ')).slerp(q, w); E.setFromQuaternion(q0, 'YXZ'); o.rx = E.x; o.ry = E.y; o.rz = E.z; };
+const rot = (o, q, w) => { q0.setFromEuler(E.set(o.rx, o.ry, o.rz, 'YXZ')).slerp(q, w); E.setFromQuaternion(q0, 'YXZ'); o.rx = E.x; o.ry = E.y; o.rz = E.z; };
 /** Two-bone arm: hand to `t` (rig space), elbow low and outside. */
-export function reach(pose, side, t, w) {
+export function reach(pose, side, t, w, L1 = .25, L2 = .292) {
   const B = pose.rig.bone, s = side === 'L' ? 1 : -1, body = pose.w[B.body], at = pose.rig.parts[B['arm' + side]].at; p.set(at[0], at[1], at[2]).applyMatrix4(body); pq.setFromRotationMatrix(M1.extractRotation(body)).invert(); p.subVectors(t, p).applyQuaternion(pq);
   let d = p.length(); const max = (L1 + L2) * .985; if (d > max) { p.multiplyScalar(max / d); d = max; } if (d < .14) d = .14; const e = Math.acos(clamp((d * d - L1 * L1 - L2 * L2) / (2 * L1 * L2), -1, 1));
   const basis = (m, x, pole) => { a.copy(x).normalize(); b_.copy(pole).addScaledVector(a, -pole.dot(a)).normalize(); n.crossVectors(a, b_); return m.makeBasis(a, b_, n); }; basis(M1, p, T.set(s * .6, -1, -.4)); basis(M2, p.set(0, -L1 - L2 * Math.cos(e), L2 * Math.sin(e)), T.set(0, -1, 0)); q1.setFromRotationMatrix(M1.multiply(M2.transpose()));

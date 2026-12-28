@@ -32,17 +32,17 @@ const HOT = 0xff4326, VIOLET = 0xb04dff, ICE = 0x58c8ff, VOLT = 0x6fb4ff;
 const ACT = {
   chop: { wind: .62, rec: .5, zone: ['cone', 2.2, .8] },
   pounce: { clip: 'pounce', wind: .7, rec: .9, range: 5.2, min: 2.5, zone: ['spot', 1.35], lead: .4, fly: .34, to: .78, arc: 1.1 },
-  bolt: { wind: .85, rec: .6, zone: ['lane', 9, .3], c: VIOLET, fan: [0], fan3: [0, -.24, .24], shot: { sp: 10.5, el: 'arcane', type: S.THORN, c: 0xd23cff, size: .62, r: .24, rw: .16 }, say: 'arcane' },
+  bolt: { wind: .85, rec: .6, zone: ['lane', 9, .44], c: VIOLET, fan: [0], fan3: [0, -.24, .24], shot: { sp: 10.5, el: 'arcane', type: S.THORN, c: 0xd23cff, size: .62, r: .24, rw: .16 }, say: 'arcane' },
   ward: { clip: 'ward', wind: 1.15, rec: .6, range: 12, when: (E, e) => E.g.t > (E.riteT || 0) && E.weak(e).length > 0, wait: [12, 18] },
   slam: { wind: 1.05, rec: .95, zone: ['circle', 2.7], o: 1.5 },
   charge: { clip: 'charge', wind: 1, rec: 1.3, range: 8.6, min: 4.2, zone: ['lane', 8, .95], fan: [0], fly: .62, to: .9, run: 1, dmg: .9 },
   leap: { wind: .74, rec: .8, zone: ['spot', 1.3], range: 5.4, lead: .3, fly: .32, to: .79, arc: .8 },
-  sickles: { wind: .95, rec: .85, zone: ['lane', 9, .36], fan: [0, .34], fan3: [-.34, 0, .34], shot: { sp: 8.2, el: 'fire', type: S.GLOW, c: 0xff8a3a, size: .42, i: .35, r: .3, rw: .1, prop: 'sickle' }, say: 'toss' },
+  sickles: { wind: .95, rec: .85, zone: ['lane', 9, .5], fan: [0, .34], fan3: [-.34, 0, .34], shot: { sp: 8.2, el: 'fire', type: S.GLOW, c: 0xff8a3a, size: .42, i: .35, r: .3, rw: .1, prop: 'sickle' }, say: 'toss' },
   slide: { wind: .8, rec: .85, zone: ['lane', 7.2, .5], c: ICE, fan: [0], fly: .42, to: .84 },
   pound: { wind: 1.1, rec: 1, zone: ['circle', 2.85], o: 1.3, c: ICE },
   dive: { wind: .85, rec: .8, zone: ['lane', 8.2, .55], c: VOLT, fan: [0], fly: .44, to: .82 },
   discharge: { wind: 1.25, rec: 1, zone: ['circle', 3.35], o: 0, c: VOLT },
-  orb: { wind: .85, rec: .7, zone: ['lane', 9, .26], c: VIOLET, fan: [0], fan3: [-.3, 0, .3], shot: { sp: 4.8, el: 'arcane', type: S.ORB, c: 0xff9ae0, size: .42, r: .3, rw: .14 }, say: 'arcane' },
+  orb: { wind: .85, rec: .7, zone: ['lane', 9, .5], c: VIOLET, fan: [0], fan3: [-.3, 0, .3], shot: { sp: 4.8, el: 'arcane', type: S.ORB, c: 0xff9ae0, size: .42, r: .3, rw: .14 }, say: 'arcane' },
   glyph: { wind: 1.1, rec: .7, zone: ['spot', 1.7], far: 1, c: 0xffb050 }
 };
 /** What a foe takes on from the country it lives in: [frost, status] for the skin shader, too faint to be mistaken for a spell. */
@@ -72,7 +72,7 @@ export class Enemies {
   interrupt(e) { if (e.tele) { for (const d of e.tele) d.dead = true; e.tele = null; } e.zone = null; e.air = false; if (e.boss || e.dead) return; if (e.state === 'wind' || e.state === 'strike') { e.state = 'chase'; e.wait = 0; e.cd = rand(.6, 1.2); this.clip(e, 'idle'); } }
   stagger(e, d) { if (e.boss) return (e.brain || this.boss).stagger(); if (e.state === 'wind' && !e.dead && e.hp > 0) { const g = this.g; if (g.t > (this.saidT || 0)) { this.saidT = g.t + .3; g.hud.callout(e.x, e.h + .5, e.z, 'INTERRUPTED', '#ffe9b0', 'small'); } g.sound.play('splinter', .08); g.fx.sprite(S.STAR, e.x, e.h * .9, e.z, .9, .2, 0xffe0a0, { i: .8 }); d = Math.max(d, .6); e.cd = rand(1, 1.8); } this.interrupt(e); e.poise = e.K.poise; e.state = 'stun'; e.t = d; e.sq = -.6; this.clip(e, 'hurt'); }
   kill(e, el, o = {}) {
-    if (e.dead || e.gone) return; e.dead = true; e.solid = false; e.t = 0; e.ward = 0; this.interrupt(e); this.g.spells.free(e); const g = this.g, c = EL[el].c; g.kills++; g.score += e.K?.score || 500; g.sound.play('kill', .05); { const as = e.K?.like ? Object.create(e, { kind: { value: e.K.like } }) : e; g.drops.from(as); g.talents.slain(as); } g.gear?.onKill?.(e); if (e.boss) { (e.brain || this.boss).die(); return; } if (o.big) g.stop(.035); if (e.ring) e.ring.dead = true;
+    if (e.dead || e.gone) return; if (e.prop) { e.brain.die(e); return; } e.dead = true; e.solid = false; e.t = 0; e.ward = 0; this.interrupt(e); this.g.spells.free(e); const g = this.g, c = EL[el].c; g.kills++; g.score += e.K?.score || 500; g.sound.play('kill', .05); { const as = e.K?.like ? Object.create(e, { kind: { value: e.K.like } }) : e; g.drops.from(as); g.talents.slain(as); } g.gear?.onKill?.(e); if (e.boss) { (e.brain || this.boss).die(); return; } if (o.big) g.stop(.035); if (e.ring) e.ring.dead = true;
     const fx = g.fx, { x, z, h } = e, fall = e.fall = e.st.freeze > 0 ? 'frost' : FALL[el] ? el : 'arcane'; e.yaw0 = e.yaw; if (e.K.heavy && fall !== 'arcane') fx.shards(x, .6, z, 10, e.K.wild === 'frost' ? 0xa8c8e0 : 0x66647a, { speed: 6, up: 8, size: .2 });
     if (fall === 'frost') { e.pres = 0; g.sound.play('shatter', .08); for (let i = 0; i < 18; i++) fx.shards(x + rand(-.5, .5) * e.r, h * rand(.1, .95), z + rand(-.4, .4) * e.r, 1, i % 4 ? 0x1f7cc4 : 0x8fd8f4, { speed: rand(3, 8), up: rand(3, 8), size: rand(.07, .16) * (e.K.heavy ? 1.3 : 1), glow: .45, life: 1.9 }); fx.embers(x, h * .5, z, 14, 0xdaf8ff, { speed: 8, up: 5, size: .026, life: .8 }); fx.mist(x, z, .5, 5, 0x7fc4d8); fx.decal(G.FROST, x, z, e.r * 2.6, 2.6, EL.frost.c, { y: .016, p: rand(TAU) }); fx.light(x, 1, z, 0x4fc4ff, 16, .25); }
     else if (fall === 'fire') { e.kx *= 1.2; e.kz *= 1.2; for (let i = 0; i < 5; i++) { const a = i / 5 * TAU; fx.blaze.add(x + Math.cos(a) * e.r * .7, z + Math.sin(a) * e.r * .6, h * rand(.55, .95), e.r * .42, rand(.45, .65), { vx: e.kx * .5, vz: e.kz * .5, drag: 6, delay: i * .04 }); } fx.light(x, 1, z, 0xff7b20, 18, .5); }
@@ -119,10 +119,10 @@ export class Enemies {
   }
   /* ---------- blows ---------- */
   /** Is a point on the ground this foe's blow will hit? */
-  inside(e, x, z, pad = .22) {
+  inside(e, x, z, pad = 0) {
     const q = e.zone; if (!q) return false; const cx = q.k === 'circle' ? e.x + e.ax * q.o : q.k === 'cone' ? e.x : q.x, cz = q.k === 'circle' ? e.z + e.az * q.o : q.k === 'cone' ? e.z : q.z, dx = x - cx, dz = z - cz, d = Math.hypot(dx, dz);
-    if (q.k === 'cone') return d < q.r + pad && Math.abs(angDiff(q.a, Math.atan2(dz, dx))) < q.w; if (q.k !== 'lane') return d < q.r + pad;
-    for (let i = 0; i < q.fan.length; i++) { const a = q.a + q.fan[i], c = Math.cos(a), s = Math.sin(a), al = dx * c + dz * s; if (al > -.2 && al < q.len[i] + pad && Math.abs(dx * s - dz * c) < q.w + pad) return true; } return false;
+    if (!this.g.fx.tele.open(q.d, x, z)) return false; if (q.k === 'cone') return d < q.r + pad && Math.abs(angDiff(q.a, Math.atan2(dz, dx))) < q.w; if (q.k !== 'lane') return d < q.r + pad;
+    for (let i = 0; i < q.fan.length; i++) { const a = q.a + q.fan[i], c = Math.cos(a), s = Math.sin(a), al = dx * c + dz * s; if (al > -pad && al < q.len[i] + pad && Math.abs(dx * s - dz * c) < q.w + pad) return true; } return false;
   }
   level(e) { return Math.abs((e.fy || 0) - (this.g.player.fy || 0)) < 1.6; }
   /** The blow falls on whoever still stands in its zone. */
@@ -134,9 +134,9 @@ export class Enemies {
     const g = this.g, fx = g.fx, P = g.player, A = ACT[n], W = A.wind, T = [], c = A.c ?? HOT; let zone = null; if (A.lead && P.dashT <= 0) { const x = P.x + (P.vx || 0) * A.lead - e.x, z = P.z + (P.vz || 0) * A.lead - e.z, l = Math.hypot(x, z); if (l > .5) { nx = x / l; nz = z / l; d = l; } } const a = Math.atan2(nz, nx);
     if (A.zone) {
       const [k, r, w = 0] = A.zone, q = zone = { k, r, w, a, o: A.o || 0, x: e.x, z: e.z, fan: null, len: null };
-      if (k === 'spot') { if (A.far) { q.x = P.x; q.z = P.z; } else { e.go = Math.max(.4, Math.min(d, A.range, g.world.reach(e.x, e.z, nx, nz, A.range + .5, e.r * .7, .3) - .35)); q.x = e.x + nx * e.go; q.z = e.z + nz * e.go; if (this.list.some(o => o !== e && !o.dead && o.zone?.k === 'spot' && Math.hypot(o.zone.x - q.x, o.zone.z - q.z) < 1.5)) return false; } T.push(fx.decal(G.CIRCLE, q.x, q.z, r + .05, W, c)); if (A.far) T.push(fx.decal(G.SIGIL, q.x, q.z, r * .8, W, c)); }
-      if (k === 'circle') T.push(fx.decal(G.CIRCLE, e.x + nx * q.o, e.z + nz * q.o, r + .05, W, c)); if (k === 'cone') T.push(fx.decal(G.CONE, e.x, e.z, r + .15, W, c, { rot: a, p: .62 }));
-      if (k === 'lane') { q.fan = e.elite && A.fan3 || A.fan; q.len = q.fan.map(f => g.world.reach(e.x, e.z, Math.cos(a + f), Math.sin(a + f), r, Math.max(.35, w), .3)); if (A.fly) { e.go = Math.max(.3, q.len[0] - e.r); if (q.len[0] < 2.6) return false; } q.fan.forEach((f, i) => T.push(fx.decal(G.LINE, e.x, e.z, Math.max(.3, (q.len[i] - .2) / 2), W, c, { sz: w, rot: a + f, p: q.len[i] < r ? 1 : 0 }))); }
+      if (k === 'spot') { if (A.far) { q.x = P.x; q.z = P.z; } else { e.go = Math.max(.4, Math.min(d, A.range, g.world.reach(e.x, e.z, nx, nz, A.range + .5, e.r * .7, .3) - .35)); q.x = e.x + nx * e.go; q.z = e.z + nz * e.go; if (this.list.some(o => o !== e && !o.dead && o.zone?.k === 'spot' && Math.hypot(o.zone.x - q.x, o.zone.z - q.z) < 1.5)) return false; } T.push(fx.decal(G.CIRCLE, q.x, q.z, r, W, c, { sky: true, own: e })); if (A.far) T.push(fx.decal(G.SIGIL, q.x, q.z, r * .8, W, c)); }
+      if (k === 'circle') T.push(fx.decal(G.CIRCLE, e.x + nx * q.o, e.z + nz * q.o, r, W, c, { own: e })); if (k === 'cone') T.push(fx.decal(G.CONE, e.x, e.z, r, W, c, { rot: a, p: w, own: e })); if (k !== 'lane') q.d = T[0];
+      if (k === 'lane') { q.fan = e.elite && A.fan3 || A.fan; q.len = q.fan.map(f => g.world.reach(e.x, e.z, Math.cos(a + f), Math.sin(a + f), r, Math.max(.35, w), .3)); if (A.fly) { e.go = Math.max(.3, q.len[0] - e.r); if (q.len[0] < 2.6) return false; } q.fan.forEach((f, i) => T.push(fx.decal(G.LINE, e.x, e.z, Math.max(.3, q.len[i] / 2), W, c, { sz: w, rot: a + f, own: e }))); }
     }
     if (A.clip === 'ward') T.push(fx.decal(G.SIGIL, e.x, e.z, 1.5, W, e.K.cue));
     Object.assign(e, { state: 'wind', t: 0, cue: false, act: n, A, W, zone, ax: nx, az: nz, tele: T, hitP: false, landed: false, wait: 0, hop: 0 }); if (n === e.K.trick) e.trickT = rand(...A.wait || [6, 10]); this.clip(e, this.sw[e.kind].clips[A.clip] ? A.clip : 'attack'); e.rate = STRIKE / W; if (e.K.far) g.sound.play('gatherfoe', .1); g.sound.play('tele', .12); if (n === 'ward') this.riteT = g.t + rand(5, 7); if (n === 'discharge') g.sound.play('coil', .2); if (n === 'dive') g.sound.play('doves', .4); this.place(e); return true;
@@ -144,11 +144,11 @@ export class Enemies {
   /** Warnings follow a foe that is pushed while it winds up; what is aimed at a spot stays there. */
   place(e) {
     const q = e.zone, T = e.tele; if (!T) return; T.forEach((d, i) => { d.a = Math.min(1, e.t * 7); d.t = Math.min(e.t, e.W * .985); d.dur = e.W * 1.02; if (!q) { d.x = e.x; d.z = e.z; } });
-    if (!q || q.k === 'spot') return; if (q.k === 'lane') { q.x = e.x; q.z = e.z; q.fan.forEach((f, i) => { const h = .2 + T[i].sx; T[i].x = e.x + Math.cos(q.a + f) * h; T[i].z = e.z + Math.sin(q.a + f) * h; }); return; } T[0].x = e.x + e.ax * q.o; T[0].z = e.z + e.az * q.o;
+    if (!q || q.k === 'spot') return; if (q.k === 'lane') { q.x = e.x; q.z = e.z; q.fan.forEach((f, i) => { const h = T[i].sx; T[i].x = e.x + Math.cos(q.a + f) * h; T[i].z = e.z + Math.sin(q.a + f) * h; }); return; } T[0].x = e.x + e.ax * q.o; T[0].z = e.z + e.az * q.o;
   }
   /** The moment the wind-up turns into the blow. */
   loose(e) {
-    const g = this.g, fx = g.fx, A = e.A, q = e.zone, { ax, az, x, z } = e; for (const d of e.tele || []) d.dead = true; e.tele = null; e.state = 'strike'; e.t = 0; e.rate = A.fly ? (A.to - STRIKE) / A.fly : (1 - STRIKE) / A.rec;
+    const g = this.g, fx = g.fx, A = e.A, q = e.zone, { ax, az, x, z } = e; for (const d of e.tele || []) { if (d.row === undefined) d.dead = true; else d.fired = true; } e.tele = null; e.state = 'strike'; e.t = 0; e.rate = A.fly ? (A.to - STRIKE) / A.fly : (1 - STRIKE) / A.rec;
     if (A.fly) { e.air = true; g.sound.play('dash', .06); if (A.run) { this.clip(e, 'move'); e.rate = 1.15 * 3.2; g.sound.play('slam', .1); g.rig.shake(.16); } fx.puff(x, .08, z, .35 + e.r * .3, 0x5a4c50, 3, .4); return; }
     if (A.shot) { q.fan.forEach((f, i) => { const a = q.a + f, c = Math.cos(a), s = Math.sin(a), S0 = A.shot; g.spells.shoot({ ...S0, foe: true, c: new THREE.Color(S0.c), x: x + c * .7, z: z + s * .7, dx: c, dz: s, life: Math.max(.05, (q.len[i] - .7) / S0.sp), /* what the warning promised, no further */ dmg: e.dmg }); }); g.sound.play(A.say, .05); fx.sprite(S.STAR, x + ax * .6, e.h * .6, z + az * .6, .7, .16, A.shot.c, { i: .8 }); return; }
     const hit = A.zone && this.smite(e);
@@ -162,7 +162,7 @@ export class Enemies {
   /** One frame of a body thrown forward; true while it lasts. */
   fly(e, dt) {
     const g = this.g, fx = g.fx, P = g.player, A = e.A, t0 = e.t - dt; if (t0 < A.fly) {
-      const s = Math.min(dt, A.fly - t0), v = e.go / A.fly, k = clamp(e.t / A.fly); e.x += e.ax * v * s; e.z += e.az * v * s; e.vx = e.ax * v; e.vz = e.az * v; if (A.arc) e.lift = A.arc * 4 * k * (1 - k); else if (!e.hitP && !P.dead && this.level(e) && Math.hypot(P.x - e.x, P.z - e.z) < e.zone.w + e.r * .3 + .34) { e.hitP = P.hurt(e.dmg * (A.dmg || 1), e.ax, e.az); if (e.hitP && e.act === 'slide') this.chill(1.2); }
+      const s = Math.min(dt, A.fly - t0), v = e.go / A.fly, k = clamp(e.t / A.fly); e.x += e.ax * v * s; e.z += e.az * v * s; e.vx = e.ax * v; e.vz = e.az * v; if (A.arc) e.lift = A.arc * 4 * k * (1 - k); else if (!e.hitP && !P.dead && this.level(e) && Math.abs((P.x - e.x) * e.ax + (P.z - e.z) * e.az) < e.r * .4 + .5 && this.inside(e, P.x, P.z)) { e.hitP = P.hurt(e.dmg * (A.dmg || 1), e.ax, e.az); if (e.hitP && e.act === 'slide') this.chill(1.2); }
       if (e.act === 'slide') { fx.embers(e.x, .1, e.z, 1, 0xdaf8ff, { speed: 3, up: 3, size: .026, life: .6 }); if (Math.random() < dt * 14) fx.decal(G.FROST, e.x, e.z, .8, 1.6, ICE, { y: .016, p: rand(TAU) }); } else if (A.run && Math.random() < dt * 26) { fx.puff(e.x - e.ax * .5, .1, e.z - e.az * .5, .6, 0x5a4c50, 1, .4); g.breakUrns(e.x, e.z, 1.2); } else if (e.act === 'leap' || e.act === 'dive') fx.embers(e.x, .7 + e.lift, e.z, 1, e.act === 'leap' ? 0xff8a2a : 0x9fd0ff, { speed: .8, up: .8, g: 2, life: .5, size: .03 });
       return true;
     }
@@ -176,10 +176,10 @@ export class Enemies {
     return false;
   }
   /** Burning paw prints: they smoulder a moment before they bite. */
-  scorch(x, z, r, dur, dmg) { if (this.pools.length > 9) this.pools.shift(); const fx = this.g.fx; this.pools.push({ x, z, r, t: -.4, dur, dmg, fy: this.g.player.fy || 0 }); fx.decal(G.FIRE, x, z, r * 1.25, dur + .7, 0xff7a2a, { a: .5 }); fx.decal(G.CIRCLE, x, z, r, .45, HOT, { a: .7 }); }
+  scorch(x, z, r, dur, dmg) { if (this.pools.length > 9) this.pools.shift(); const fx = this.g.fx; this.pools.push({ x, z, r, t: -.4, dur, dmg, fy: this.g.player.fy || 0 }); fx.decal(G.FIRE, x, z, r * 1.25, dur + .7, 0xff7a2a, { a: .5 }); fx.decal(G.CIRCLE, x, z, r, .4, HOT, { a: .7, sky: true }); }
   ground(dt, P) {
     if (this.numb > 0) { this.numb -= dt; if (P.dashT <= 0 && !P.dead) { P.x -= P.vx * dt * .28; P.z -= P.vz * dt * .28; } if (Math.random() < dt * 14) this.g.fx.embers(P.x + rand(-.3, .3), rand(.2, 1.2), P.z + rand(-.3, .3), 1, 0xbfefff, { speed: .5, up: .6, g: 2, life: .6, size: .024 }); }
-    if (!this.pools.length) return; for (const q of this.pools) { q.t += dt; if (q.t > 0 && Math.random() < dt * 9) { const a = rand(TAU), k = rand(q.r * .8); this.g.fx.blaze.add(q.x + Math.cos(a) * k, q.z + Math.sin(a) * k, rand(.2, .4), .2, rand(.4, .6)); } if (q.t > 0 && !P.dead && P.dashT <= 0 && Math.abs(q.fy - (P.fy || 0)) < 1.6 && Math.hypot(P.x - q.x, P.z - q.z) < q.r + .1 && P.hurt(q.dmg, 0, 0)) q.t = q.dur; } if (this.pools.some(q => q.t >= q.dur)) this.pools = this.pools.filter(q => q.t < q.dur);
+    if (!this.pools.length) return; for (const q of this.pools) { q.t += dt; if (q.t > 0 && Math.random() < dt * 9) { const a = rand(TAU), k = rand(q.r * .8); this.g.fx.blaze.add(q.x + Math.cos(a) * k, q.z + Math.sin(a) * k, rand(.2, .4), .2, rand(.4, .6)); } if (q.t > 0 && !P.dead && P.dashT <= 0 && Math.abs(q.fy - (P.fy || 0)) < 1.6 && Math.hypot(P.x - q.x, P.z - q.z) < q.r && P.hurt(q.dmg, 0, 0)) q.t = q.dur; } if (this.pools.some(q => q.t >= q.dur)) this.pools = this.pools.filter(q => q.t < q.dur);
   }
   chill(d) { const g = this.g, P = g.player; if (P.dead) return; this.numb = Math.max(this.numb, d); g.sound.play('freeze', .2); g.fx.decal(G.FROST, P.x, P.z, 1.2, 1.4, ICE, { y: .016, p: rand(TAU) }); }
   /** Borrowed life goes first, and what is left of it goes when the rite wears off. */

@@ -4,6 +4,7 @@ import { groundMaterial, spriteMaterial, emberMaterial, shardMaterial, ribbonMat
 import { Blaze, Burst } from './flames.js';
 import { Bolts } from './bolts.js';
 import { Forms, F } from './forms.js';
+import { Telegraphs } from './telegraph.js';
 import { TAU, rand, clamp, noise3 } from './util.js';
 export { G, S, F };
 
@@ -23,7 +24,7 @@ export class VFX {
     this.NG = 210; this.NS = 260; this.NE = 3200; this.ND = 760; this.items = []; this.sprites = []; this.lights = [];
     const flat = new THREE.PlaneGeometry(2, 2).rotateX(-Math.PI / 2), quad = new THREE.PlaneGeometry(2, 2);
     const add = (d, mat, order) => { const m = new THREE.Mesh(d.g, mat); m.frustumCulled = false; m.renderOrder = order; scene.add(m); return m; };
-    this.ground = instanced(flat, this.NG); this.gm = add(this.ground, groundMaterial(), 2);
+    this.ground = instanced(flat, this.NG); this.gm = add(this.ground, groundMaterial(), 2); this.tele = new Telegraphs(scene, instanced);
     this.spr = instanced(quad, this.NS); this.sm = add(this.spr, spriteMaterial(), 6);
     this.emb = instanced(quad, this.NE); add(this.emb, emberMaterial(), 5);
     const sg = new THREE.IcosahedronGeometry(1, 0); sg.scale(1, .55, .7); this.shd = instanced(sg, this.ND); const sh = add(this.shd, shardMaterial(), 0); sh.receiveShadow = true;
@@ -49,6 +50,7 @@ export class VFX {
   form(type, x, y, z, size, dur, color, o) { this.forms.add(type, x, y, z, size, dur, rgb(color), o); }
   /** Timed ground decal. Returns the live object so callers can move or end it. */
   decal(type, x, z, size, dur, color, o = {}) {
+    if (type > 0 && type < 4 || type === G.RING) return this.tele.add(type, x, z, size, dur, color, o);
     const it = { type, x, z, sx: size, sz: o.sz ?? size, dur, t: 0, rot: 0, seed: Math.random(), c: rgb(color), a: 1, p: 0, y: .03 + Math.random() * .012, loop: false, ...o };
     if (this.items.length < this.NG - 30) this.items.push(it); return it;
   }
@@ -91,7 +93,7 @@ export class VFX {
     const put = (x, z, sx, sz, rot, type, t, seed, c, a, p, y) => { if (n >= this.NG) return; const o = n++ * 16; g[o] = x; g[o + 1] = z; g[o + 2] = sx; g[o + 3] = sz; g[o + 4] = rot; g[o + 5] = type; g[o + 6] = t; g[o + 7] = seed; g[o + 8] = c[0]; g[o + 9] = c[1]; g[o + 10] = c[2]; g[o + 11] = a; g[o + 12] = p; g[o + 13] = y; };
     for (const s of shadows) put(s.x, s.z, s.r, s.r * .72, 0, G.SHADOW, 0, 0, [0, 0, 0], s.a ?? 1, 0, .022);
     for (let i = this.items.length - 1; i >= 0; i--) { const it = this.items[i]; it.t += dt; if (it.t >= it.dur && it.loop) it.t = it.dur * .4; if (it.t >= it.dur || it.dead) { this.items.splice(i, 1); continue; } put(it.x, it.z, it.sx, it.sz, it.rot, it.type, it.t / it.dur, it.seed, it.c, it.a, it.p, it.y); }
-    this.ground.g.instanceCount = n; this.ground.buf.needsUpdate = true;
+    this.ground.g.instanceCount = n; this.ground.buf.needsUpdate = true; this.tele.update(dt);
     const s = this.spr.a; n = 0;
     for (let i = this.sprites.length - 1; i >= 0; i--) {
       const q = this.sprites[i]; q.t += dt; if (q.dead || q.t >= q.dur) { this.sprites.splice(i, 1); continue; }
@@ -100,7 +102,7 @@ export class VFX {
     }
     this.spr.g.instanceCount = n; this.sm.visible = n > 0; this.spr.buf.needsUpdate = true;
     for (const b of [this.emb, this.shd, this.cry]) if (b.dirty) { b.buf.needsUpdate = true; b.dirty = false; }
-    this._ribbons(dt); const M = this.met.a; n = 0; this.meteors = this.meteors.filter(q => !q.dead); for (const q of this.meteors) if (n < 20) { const o = n++ * 16; M[o] = q.x; M[o + 1] = q.y; M[o + 2] = q.z; M[o + 3] = q.s; M[o + 4] = q.spin += dt * 7; } this.met.g.instanceCount = n; this.mm.visible = n > 0; this.met.buf.needsUpdate = true;
+    this._ribbons(dt); const M = this.met.a; n = 0; this.meteors = this.meteors.filter(q => !q.dead); for (const q of this.meteors) if (n < 20) { const o = n++ * 16; M[o] = q.x; M[o + 1] = q.y; M[o + 2] = q.z; M[o + 3] = q.s; M[o + 4] = q.spin += dt * (q.dim ? 3 : 7); M[o + 5] = q.dim || 0; } this.met.g.instanceCount = n; this.mm.visible = n > 0; this.met.buf.needsUpdate = true;
     n = 0; this.lances = this.lances.filter(q => !q.dead); for (const q of this.lances) if (n < 40) this.lnc.a.set([q.x, q.y, q.z, q.s, q.yaw, q.spin += dt * 5.5, q.seed, 0], n++ * 8); this.lnc.g.instanceCount = n; this.lm.visible = n > 0; if (n) this.lnc.buf.needsUpdate = true;
     this.forms.update(dt); this.blaze.update(dt); this.bursts.update(dt); this.bolts.update(dt);
     for (const l of this.lights) { l.t = Math.min(l.d, l.t + dt); l.l.intensity = l.i * (1 - l.t / l.d) ** 1.6; }
@@ -127,5 +129,5 @@ export class VFX {
     }
     if (any) { for (const [q, n] of [[this.rp, 3], [this.rc, 4], [this.rw, 1]]) { q.addUpdateRange(lo * n, (hi - lo) * n); q.needsUpdate = true; } }
   }
-  clear() { this.bursts.live.length = this.blaze.live.length = this.bolts.live.length = 0; this.meteors.length = this.lances.length = 0; for (let i = 0; i < this.NC; i++) this.cry.a[i * 16 + 12] = -99; this.cry.buf.clearUpdateRanges(); this.cry.dirty = true; this.items.length = this.sprites.length = this.waves.length = 0; for (const r of this.ribbons) { r.on = false; r.src = null; } }
+  clear() { this.tele.clear(); this.bursts.live.length = this.blaze.live.length = this.bolts.live.length = 0; this.meteors.length = this.lances.length = 0; for (let i = 0; i < this.NC; i++) this.cry.a[i * 16 + 12] = -99; this.cry.buf.clearUpdateRanges(); this.cry.dirty = true; this.items.length = this.sprites.length = this.waves.length = 0; for (const r of this.ribbons) { r.on = false; r.src = null; } }
 }

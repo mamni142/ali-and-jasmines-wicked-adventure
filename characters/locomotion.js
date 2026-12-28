@@ -34,14 +34,15 @@ export class Feet {
         }
         f.lp = damp(f.lp, p, 38, dt); f.u = 1;
       }
+      { const w = o.ground ? clamp((o.ground(f.lx, f.lz) - o.base) / k, -.3, .3) : 0; f.gy = this.fresh ? w : damp(f.gy || 0, w, 24, dt); } // the stone under this very sole, seen from where the body stands
       f.x = f.lx; f.y = f.ly; f.z = f.lz; f.yaw = f.lyaw; f.pitch = f.lp;
     }); this.fresh = false;
   }
   /** Two-bone solve in rig space, written over the legs of pose b. k = how much of it applies. */
   solve(rig, b, o) {
-    const P = rig.rig.parts, B = rig.rig.bone, at = P[B.hips].at, C = Math.cos(o.yaw), S = Math.sin(o.yaw), K = this.scale, d = o.dash, k = 1 - (o.dead || 0); H.set(at[0] + b.hips.x, at[1] + b.hips.y, at[2] + b.hips.z); qh.setFromEuler(E.set(b.hips.rx, b.hips.ry, b.hips.rz, 'YXZ'));
+    const P = rig.rig.parts, B = rig.rig.bone, at = P[B.hips].at, C = Math.cos(o.yaw), S = Math.sin(o.yaw), K = this.scale, d = o.dash, k = 1 - (o.dead || 0), firm = k * (1 - clamp((o.lev || 0) / .25)) * (1 - d); b.hips.y += Math.min(0, this.f[0].gy || 0, this.f[1].gy || 0) * firm; /* the hips sink until the lower foot reaches its step */ H.set(at[0] + b.hips.x, at[1] + b.hips.y, at[2] + b.hips.z); qh.setFromEuler(E.set(b.hips.rx, b.hips.ry, b.hips.rz, 'YXZ'));
     for (const f of this.f) {
-      const n = f.s > 0 ? 'L' : 'R', leg = b['leg' + n], sh = b['shin' + n], ft = b['foot' + n], wx = (f.x - o.x) / K, wz = (f.z - o.z) / K; let x = wx * C - wz * S, y = f.y, z = wx * S + wz * C, yaw = angDiff(o.yaw, f.yaw), p = f.pitch;
+      const n = f.s > 0 ? 'L' : 'R', leg = b['leg' + n], sh = b['shin' + n], ft = b['foot' + n], wx = (f.x - o.x) / K, wz = (f.z - o.z) / K; let x = wx * C - wz * S, y = f.y + (f.gy || 0) * firm, z = wx * S + wz * C, yaw = angDiff(o.yaw, f.yaw), p = f.pitch;
       if (o.lev > .005) { const q = clamp(o.lev / .25); y += o.lev * .92; z = lerp(z, f.s > 0 ? .02 : -.1, q); x = lerp(x, f.s * .05, q); p = lerp(p, f.s > 0 ? .75 : 1.05, q); } // floating: toes point down, one knee tucked
       if (d > .001) { const q = f.s === (this.lead || 1) ? [.085, .04, .47, .02] : [.08, .13, -.42, 1.15]; x = lerp(x, q[0] * f.s, d); y = lerp(y, q[1], d); z = lerp(z, q[2], d); p = lerp(p, q[3], d); yaw *= 1 - d; }
       const hx = P[B['leg' + n]].at, max = (L1 + L2) * .995; let len = 0;

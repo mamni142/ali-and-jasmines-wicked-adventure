@@ -1,7 +1,8 @@
 // Cut ice for the frost talents: a faceted dome that can crack and fly apart, the plates that circle it, and a fan of runes.
 import * as THREE from 'three/webgpu';
-import { Fn, attribute, uniform, varying, positionGeometry, texture, uv, vec2, vec3, vec4, float, dot, min, max, abs, normalize, smoothstep, mix, sin, fwidth } from 'three/tsl';
+import { Fn, attribute, uniform, varying, positionGeometry, texture, uv, vec2, vec3, vec4, float, dot, min, max, abs, normalize, smoothstep, mix, sin, fwidth, reflect } from 'three/tsl';
 import { U, nz, ridge, PREMULT } from './shaders.js';
+import { skyAt } from './skylight.js';
 import { TAU, noise3, damp } from './util.js';
 
 /** Triangles that know their own middle, face and edges. */
@@ -23,8 +24,8 @@ export function domeMaterial({ k, hit, wear, out, pos }) {
     const q = vec2(L.x.add(L.z.mul(.7)), L.y.sub(L.z.mul(.4))).mul(.55).add(nn.xy.mul(.3)), cloud = nz(q.add(vec2(0, U.time.mul(.02)))).r, vein = ridge(nz(q.mul(1.3).add(H)).g, .045); // the picture behind each face jumps, the way cut glass breaks it up
     const key = max(dot(nn, normalize(vec3(-.45, .8, .35))), 0), spec = smoothstep(.9, .99, max(dot(nn, normalize(V.add(vec3(-.45, .8, .35)))), 0)), glint = smoothstep(.965, 1, sin(U.time.mul(1.7).add(H.mul(40)))).mul(.6);
     const crackN = nz(vec2(L.x.sub(L.z.mul(.5)), L.y.add(L.z.mul(.6))).mul(.85)), crack = ridge(crackN.r, .035).add(ridge(crackN.g, .025).mul(.7)).min(1).mul(smoothstep(wear.oneMinus(), wear.oneMinus().add(.12), crackN.b.mul(.35).add(H.mul(.6)))).mul(smoothstep(.02, .12, wear));
-    const foot = smoothstep(-.96, -.62, L.y), ice = vec3(.62, .95, 1), a = rim.mul(.62).add(face.mul(.1)).add(cloud.mul(body).mul(.34)).add(H.mul(.07)).add(.03).mul(mix(float(.42), float(1), smoothstep(.12, .62, body)));
-    const c = mix(vec3(.004, .075, .3), vec3(.05, .42, .75), cloud.mul(.6).add(key.mul(.4))).mul(a.mul(1.25)).add(ice.mul(edge.mul(body.mul(.8).add(.05)).mul(smoothstep(.36, .62, cloud).mul(.8).add(.2)))).add(ice.mul(soft).mul(rim).mul(.28)).add(vec3(.9, 1, 1.05).mul(spec.mul(.2).add(glint.mul(edge.add(.15))))).add(ice.mul(vein).mul(rim).mul(.4)).add(vec3(.75, 1.25, 1.45).mul(crack).mul(hit.mul(1.6).add(.9))).add(ice.mul(hit).mul(face.mul(.5).add(rim.mul(.6)).add(.05)));
+    const sky = skyAt(reflect(V.negate(), nn), float(.08)), foot = smoothstep(-.96, -.62, L.y), ice = vec3(.62, .95, 1), a = rim.mul(.62).add(face.mul(.1)).add(cloud.mul(body).mul(.34)).add(H.mul(.07)).add(.03).mul(mix(float(.42), float(1), smoothstep(.12, .62, body)));
+    const c = mix(vec3(.004, .075, .3), vec3(.05, .42, .75), cloud.mul(.6).add(key.mul(.4))).mul(a.mul(1.25)).add(ice.mul(edge.mul(body.mul(.8).add(.05)).mul(smoothstep(.36, .62, cloud).mul(.8).add(.2)))).add(ice.mul(soft).mul(rim).mul(.28)).add(sky.mul(ice).mul(face.mul(.55).add(rim.mul(.3)).add(.05))).add(vec3(.9, 1, 1.05).mul(spec.mul(.2).add(glint.mul(edge.add(.15))))).add(ice.mul(vein).mul(rim).mul(.4)).add(vec3(.75, 1.25, 1.45).mul(crack).mul(hit.mul(1.6).add(.9))).add(ice.mul(hit).mul(face.mul(.5).add(rim.mul(.6)).add(.05)));
     const f = k.clamp(0, 1).mul(foot).mul(out.mul(.32).oneMinus().max(0)); return vec4(c.mul(f).clamp(0, 8), a.mul(.62).add(edge.mul(.25)).min(mix(float(.22), float(.85), smoothstep(.18, .7, body))).mul(f));
   })(); return m;
 }

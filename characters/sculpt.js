@@ -1,7 +1,7 @@
 // Small sculpting kit: smooth lathes with cloth folds, tapered tubes, weathered blobs. Characters face +Z.
 import * as THREE from 'three/webgpu';
 import { mergeVertices, mergeGeometries } from '../vendor/BufferGeometryUtils.js';
-import { noise3, TAU, lerp, clamp } from '../engine/util.js';
+import { noise3, TAU, lerp, clamp, smooth } from '../engine/util.js';
 import { bakeAO } from '../world/details.js';
 // Surface kinds: 0 cloth, 1 metal, 2 hair, 3 skin, 4 embroidered cloth, 5 bone / polished
 const KIND = new Map([...[0xc9892e, 0xf0c25c, 0xf6cf74, 0xcf9546, 0xb98440, 0xc08a40, 0x9a7434, 0x8a6230, 0xa87434, 0x8d6a30, 0xb37a34, 0xd9a550, 0x8a5a30].map(c => [c, 1]), ...[0x0b070c, 0x24121a, 0x38222c, 0x0c080b].map(c => [c, 2]), ...[0xb87850, 0xe0a478, 0xa9683f, 0xd69a6c, 0xd4966a, 0xe8ae84, 0xb56f48].map(c => [c, 3]), ...[0xb9a57c, 0xf4e8c8, 0xc7b48c, 0xf0e3c0, 0xe3d5ae].map(c => [c, 5])]);
@@ -38,8 +38,18 @@ export function piece(g, c, o = {}) {
 }
 /** dir: which way cloth bends ('up' | 'down'), L its length, mode 1 = ribbon wave instead of radial flutter. */
 export const part = (n, parent, at, pieces, o = {}) => ({ n, parent, at, pieces, ...o });
+const BEND = /^(fore|shin|foot|hand|claw|tip)/, ROOT = /^(arm|leg|thigh|wing)/, NECK = /^head$/;
+/** Joints without seams. Skin and cloth on both sides of a joint share their weight by where they are, not by which piece they were cut from, so two pieces that met at rest still meet when the limb is bent. Plate and bone stay stiff. weld: x the other bone (+100 when the vertex hangs below the joint), y how much it follows that bone. */
+function weld(parts, bone, at, geo, P) {
+  const N = geo.attributes.position.count, W = new Float32Array(N * 2), S = geo.attributes.skin, F = geo.attributes.fx, ext = parts.map(() => 0); for (let i = 0; i < N; i++) { const b = S.getZ(i), o = at[b]; ext[b] = Math.max(ext[b], Math.hypot(P[i * 3] - o[0], P[i * 3 + 1] - o[1], P[i * 3 + 2] - o[2])); }
+  parts.forEach((p, c) => {
+    const kind = BEND.test(p.n) ? 0 : ROOT.test(p.n) ? 1 : NECK.test(p.n) ? 2 : -1, q = bone[p.parent]; if (kind < 0 || q === undefined || p.chain || p.dir || p.weld === false) return; const J = at[c], L = Math.hypot(...p.at), len = Math.min(kind ? ext[c] : L || ext[c], ext[c]), r = len * (kind === 0 ? .26 : kind === 1 ? .24 : .2), wide = kind === 2 ? .2 * Math.min(ext[c], ext[q]) : len * .62, ax = kind === 0 && L > .01 ? p.at.map(v => v / L) : [0, kind === 2 ? 1 : -1, 0];
+    for (let i = 0; i < N; i++) { const b = S.getZ(i), own = b === c; if (!own && b !== q) continue; const k = F.getW(i); if (k === 1 || k === 5 || F.getX(i) < -.5 && k === 0) continue; const x = P[i * 3] - J[0], y = P[i * 3 + 1] - J[1], z = P[i * 3 + 2] - J[2], d = x * ax[0] + y * ax[1] + z * ax[2], off = Math.hypot(x - ax[0] * d, y - ax[1] * d, z - ax[2] * d); let w; if (kind === 1) w = .5 * smooth(1, .15, Math.hypot(x, y, z) / (r * 1.7)); else { if (Math.abs(d) > r * 2.4) continue; const s = smooth(-r, r, d); w = (own ? 1 - s : s) * smooth(1, .72, off / wide) * (own && d < -r || !own && d > r ? smooth(2.4, 1.2, Math.abs(d) / r) : 1); } if (w > W[i * 2 + 1] + .004) { W[i * 2] = own ? q + 100 : c; W[i * 2 + 1] = w; } }
+  });
+  geo.setAttribute('weld', new THREE.BufferAttribute(W, 2));
+}
 export function compile(parts, outline = .014) {
   const geos = [], bone = {}; parts.forEach((p, i) => { bone[p.n] = i; if (!p.pieces.length) return; const g = mergeGeometries(p.pieces), q = g.attributes.position, K = new Float32Array(q.count * 3); for (let k = 0; k < q.count; k++) { const s = p.w ? p.w(q.getX(k), q.getY(k), q.getZ(k)) : p.dir ? clamp((p.dir === 'up' ? q.getY(k) : -q.getY(k)) / p.L, 0, 1.15) : 0; K.set([s, (p.mode || (p.over ? 1 + p.over : 0)) + (p.chain ? 10 * (1 + parts.filter((o, j) => o.chain && j < i).length) : 0), i], k * 3); } g.setAttribute('skin', new THREE.BufferAttribute(K, 3)); geos.push(g); });
   const geo = mergeGeometries(geos), at = parts.map(p => { const o = [...p.at]; for (let q = p.parent; q;) { const r = parts[bone[q]]; o[0] += r.at[0]; o[1] += r.at[1]; o[2] += r.at[2]; q = r.parent; } return o; }), P = new Float32Array(geo.attributes.position.array), S = geo.attributes.skin; let top = 0; for (let i = 0; i < S.count; i++) { const o = at[S.getZ(i)]; for (let k = 0; k < 3; k++) P[i * 3 + k] += o[k]; top = Math.max(top, P[i * 3 + 1]); }
-  const ao = bakeAO(P, geo.attributes.normal.array, geo.index.array, top / 34), F = geo.attributes.fx; for (let i = 0; i < ao.length; i++) F.setZ(i, ao[i]); return { parts, bone, geo, outline, n: parts.length, chains: parts.filter(p => p.chain).length, verts: geo.attributes.position.count };
+  weld(parts, bone, at, geo, P); const ao = bakeAO(P, geo.attributes.normal.array, geo.index.array, top / 34), F = geo.attributes.fx; for (let i = 0; i < ao.length; i++) F.setZ(i, ao[i]); return { parts, bone, geo, outline, n: parts.length, chains: parts.filter(p => p.chain).length, verts: geo.attributes.position.count };
 }
