@@ -1,6 +1,7 @@
 // Small sculpting kit: smooth lathes with cloth folds, tapered tubes, weathered blobs. Characters face +Z.
 import * as THREE from 'three/webgpu';
-import { mergeVertices, mergeGeometries } from '../vendor/BufferGeometryUtils.js';
+import { mergeGeometries } from '../vendor/BufferGeometryUtils.js';
+import { mergeVertices } from '../world/weld.js';
 import { noise3, TAU, lerp, clamp, smooth } from '../engine/util.js';
 import { bakeAO } from '../world/details.js';
 // Surface kinds: 0 cloth, 1 metal, 2 hair, 3 skin, 4 embroidered cloth, 5 bone / polished
@@ -26,6 +27,8 @@ export function block(w, h, d, b = .2) { const g = new THREE.BoxGeometry(w, h, d
 export const cone = (r, h, s = 7) => new THREE.ConeGeometry(r, h, s, 2).translate(0, h / 2, 0);
 /** Trim ring that follows the same fold pattern as a lathe edge. */
 export function ring(r, y, th, o = {}) { const [a0, a1] = o.arc || [0, TAU], n = o.seg || 40, pts = []; for (let i = 0; i < n + (o.arc ? 1 : 0); i++) { const a = a0 + (a1 - a0) * i / n, k = r * (1 + (o.f ? o.f * Math.cos(a * (o.n || 8) + (o.t || 0) * 1.4 + (o.ph || 0)) : 0)); pts.push([Math.sin(a) * k * (o.sx || 1), y + (o.hem ? o.hem(a, o.t || 0) : 0), Math.cos(a) * k * (o.sz || 1)]); } return tube(pts, th, n * (o.fine || 1), o.rad || 6, !o.arc, o.flat || 1); }
+/** A seam sewn down a lathe of cloth at the angle a, lying in its folds: the same outline and folds as the cloth, so they never part. */
+export const seam = (prof, rings, a, th, o = {}) => tube(spline(prof, rings).map(([r, y], i) => { const t = i / rings, k = r * (1 + (o.fold ? o.fold(t) * Math.cos(a * (o.n || 8) + t * 1.4) : 0)) + (o.off ?? .003); return [Math.sin(a) * k * (o.sx || 1), y + (o.hem ? o.hem(a, t) : 0), Math.cos(a) * k * (o.sz || 1)]; }), th, rings * 2, 6);
 /** Pointed leaf, slightly cupped. */
 export function leaf(l, w) { const g = new THREE.PlaneGeometry(1, 1, 2, 4), p = g.attributes.position; for (let i = 0; i < p.count; i++) { const u = p.getY(i) + .5, x = p.getX(i) * 2, k = Math.sin(u ** .8 * Math.PI) * w; p.setXYZ(i, x * k, -u * l, Math.abs(x) * k * .35 - u * u * l * .2); } g.computeVertexNormals(); return g; }
 
@@ -44,7 +47,7 @@ function weld(parts, bone, at, geo, P) {
   const N = geo.attributes.position.count, W = new Float32Array(N * 2), S = geo.attributes.skin, F = geo.attributes.fx, ext = parts.map(() => 0); for (let i = 0; i < N; i++) { const b = S.getZ(i), o = at[b]; ext[b] = Math.max(ext[b], Math.hypot(P[i * 3] - o[0], P[i * 3 + 1] - o[1], P[i * 3 + 2] - o[2])); }
   parts.forEach((p, c) => {
     const kind = BEND.test(p.n) ? 0 : ROOT.test(p.n) ? 1 : NECK.test(p.n) ? 2 : -1, q = bone[p.parent]; if (kind < 0 || q === undefined || p.chain || p.dir || p.weld === false) return; const J = at[c], L = Math.hypot(...p.at), len = Math.min(kind ? ext[c] : L || ext[c], ext[c]), r = len * (kind === 0 ? .26 : kind === 1 ? .24 : .2), wide = kind === 2 ? .2 * Math.min(ext[c], ext[q]) : len * .62, ax = kind === 0 && L > .01 ? p.at.map(v => v / L) : [0, kind === 2 ? 1 : -1, 0];
-    for (let i = 0; i < N; i++) { const b = S.getZ(i), own = b === c; if (!own && b !== q) continue; const k = F.getW(i); if (k === 1 || k === 5 || F.getX(i) < -.5 && k === 0) continue; const x = P[i * 3] - J[0], y = P[i * 3 + 1] - J[1], z = P[i * 3 + 2] - J[2], d = x * ax[0] + y * ax[1] + z * ax[2], off = Math.hypot(x - ax[0] * d, y - ax[1] * d, z - ax[2] * d); let w; if (kind === 1) w = .5 * smooth(1, .15, Math.hypot(x, y, z) / (r * 1.7)); else { if (Math.abs(d) > r * 2.4) continue; const s = smooth(-r, r, d); w = (own ? 1 - s : s) * smooth(1, .72, off / wide) * (own && d < -r || !own && d > r ? smooth(2.4, 1.2, Math.abs(d) / r) : 1); } if (w > W[i * 2 + 1] + .004) { W[i * 2] = own ? q + 100 : c; W[i * 2 + 1] = w; } }
+    for (let i = 0; i < N; i++) { const b = S.getZ(i), own = b === c; if (!own && b !== q) continue; const k = F.getW(i); if (k === 1 || k === 5 || k === 7 || F.getX(i) < -.5 && k === 0) continue; const x = P[i * 3] - J[0], y = P[i * 3 + 1] - J[1], z = P[i * 3 + 2] - J[2], d = x * ax[0] + y * ax[1] + z * ax[2], off = Math.hypot(x - ax[0] * d, y - ax[1] * d, z - ax[2] * d); let w; if (kind === 1) w = .5 * smooth(1, .15, Math.hypot(x, y, z) / (r * 1.7)); else { if (Math.abs(d) > r * 2.4) continue; const s = smooth(-r, r, d); w = (own ? 1 - s : s) * smooth(1, .72, off / wide) * (own && d < -r || !own && d > r ? smooth(2.4, 1.2, Math.abs(d) / r) : 1); } if (w > W[i * 2 + 1] + .004) { W[i * 2] = own ? q + 100 : c; W[i * 2 + 1] = w; } }
   });
   geo.setAttribute('weld', new THREE.BufferAttribute(W, 2));
 }

@@ -21,17 +21,32 @@ const CASTS = [
   { D: .07, W: .09, H: .16, k: { ht: [-.3, .2], bt: [-.36, .2], ln: [-.16, .28], hz: [-.08, .17], hy: [0, -.13], a: [-.8, -.12], r: [.32, .48], y: [.26, .04], p: [.4, 0], t: [-.6, 1.42], lx: [-1.6, -1], lz: [.2, .1], le: [-.7, -.7], g: [1, 1], f: [0, 0] } },
   { D: .11, W: .23, H: .5, k: { ht: [-.34, .28], bt: [-.5, .36], ln: [-.05, .1], hz: [-.04, .08], hy: [-.05, -.05], a: [-1.85, .42], r: [.47, .45], y: [.02, .24], p: [-2.1, .5], t: [1.15, .95], lx: [-.5, .7], lz: [.7, 1.25], le: [-.4, -.3], g: [0, 0], f: [0, 0] } },
   { D: .1, W: .11, H: .3, k: { ht: [-.08, .04], bt: [-.1, .04], ln: [-.18, .22], hz: [-.05, .06], hy: [.05, -.2], a: [-.16, -.16], r: [.45, .46], y: [.38, -.22], p: [0, 0], t: [.02, .04], lx: [-2, -1], lz: [.1, .1], le: [-.6, -.9], g: [1, 1], f: [0, 1] } },
-  { D: .13, W: .12, H: .36, k: { ht: [0, 0], bt: [-.06, .05], ln: [-.2, .24], hz: [-.05, .1], hy: [.05, -.04], a: [-1.5, -.24], r: [.5, .48], y: [.26, .06], p: [-1.5, -.1], t: [.45, 1.25], lx: [-.2, -1.5], lz: [1.6, .18], le: [-.12, -.12], g: [0, 0], f: [0, 0] } }
+  { D: .13, W: .12, H: .36, k: { ht: [0, 0], bt: [-.06, .05], ln: [-.2, .24], hz: [-.05, .1], hy: [.05, -.04], a: [-1.5, -.24], r: [.5, .48], y: [.26, .06], p: [-1.5, -.1], t: [.45, 1.25], lx: [-.2, -1.5], lz: [1.6, .18], le: [-.12, -.12], g: [0, 0], f: [0, 0] } },
+  // Steel, both hands on it (m: 1). The weight is in the hips; the blade comes last and goes furthest.
+  /* 10 level cut from the right */ { m: 1, D: .13, W: .15, H: .07, k: { ht: [-.5, .42], bt: [-.62, .56], ln: [.06, .2], hz: [-.07, .16], hy: [-.05, -.11], a: [-1.15, .72], r: [.34, .4], y: [.08, -.08], p: [-2.55, 1.95], t: [1.2, 1.55] } },
+  /* 11 and back again from the left */ { m: 1, D: .1, W: .15, H: .07, k: { ht: [.46, -.42], bt: [.6, -.56], ln: [.08, .2], hz: [-.03, .15], hy: [-.07, -.1], a: [.78, -1], r: [.36, .4], y: [-.04, .02], p: [2.35, -2.05], t: [1.62, 1.32] } },
+  /* 12 from over the head into the ground */ { m: 1, D: .2, W: .13, H: .2, k: { ht: [-.12, .06], bt: [-.16, .08], ln: [-.3, .46], hz: [-.1, .18], hy: [.07, -.27], a: [-.2, -.08], r: [.24, .46], y: [.5, -.3], p: [.12, 0], t: [-1.35, 1.86] } },
+  /* 13 round and round: the body does the turning */ { m: 1, D: .12, W: .1, H: 9, k: { ht: [-.3, 0], bt: [-.45, .1], ln: [.1, .12], hz: [0, 0], hy: [-.1, -.13], a: [-1.1, -.35], r: [.36, .46], y: [.02, -.02], p: [-2.3, -1.1], t: [1.3, 1.5] } },
+  /* 14 leaping, the blade over everything */ { m: 1, D: .34, W: .12, H: .28, k: { ht: [-.1, .05], bt: [-.14, .06], ln: [-.36, .52], hz: [-.06, .16], hy: [.12, -.34], a: [-.16, -.06], r: [.22, .46], y: [.54, -.36], p: [.1, 0], t: [-1.75, 1.95] } },
+  /* 15 shoulder first */ { m: 1, D: .06, W: .1, H: .34, k: { ht: [-.6, -.75], bt: [-.35, -.4], ln: [.2, .42], hz: [-.04, .1], hy: [-.08, -.17], a: [-1.7, -1.9], r: [.36, .38], y: [-.1, -.14], p: [-2.5, -2.7], t: [1.75, 1.85] } },
+  /* 16 aslant, down from the right shoulder */ { m: 1, D: .14, W: .12, H: .03, k: { ht: [-.4, .36], bt: [-.55, .5], ln: [-.1, .3], hz: [-.06, .14], hy: [.04, -.15], a: [-.95, .7], r: [.32, .42], y: [.4, -.26], p: [-1.9, 1.5], t: [.35, 2.05] } },
+  /* 17 aslant, down from the left */ { m: 1, D: .09, W: .12, H: .14, k: { ht: [.36, -.36], bt: [.5, -.5], ln: [-.08, .32], hz: [-.02, .16], hy: [.03, -.17], a: [.72, -.95], r: [.34, .42], y: [.4, -.26], p: [1.8, -1.6], t: [.4, 2.05] } },
+  /* 18 the weapon lifted to the sky */ { m: 1, D: .22, W: .2, H: .5, k: { ht: [0, 0], bt: [-.08, 0], ln: [.16, -.24], hz: [0, 0], hy: [-.16, .03], a: [-.1, -.08], r: [.36, .3], y: [-.1, .5], p: [0, 0], t: [.5, .04] } },
+  /* 19 flung out in a circle */ { m: 1, D: .14, W: .15, H: .12, k: { ht: [-.55, .5], bt: [-.6, .6], ln: [.04, .16], hz: [-.04, .1], hy: [-.05, -.1], a: [-1.2, .5], r: [.36, .46], y: [0, .12], p: [-2.7, 1.4], t: [1.5, 1.2] } },
+  /* 20 driven down on its heel, head up */ { m: 1, D: .16, W: .12, H: .3, k: { ht: [-.05, .02], bt: [-.08, .03], ln: [-.18, .24], hz: [-.04, .06], hy: [.05, -.2], a: [-.12, -.1], r: [.4, .42], y: [.42, .0], p: [0, 0], t: [.02, .04] } }
 ];
+for (const c of CASTS) if (c.m) Object.assign(c.k, { lx: [-1, -1], lz: [.2, .2], le: [-.8, -.8], g: [1, 1], f: [0, 0] });
 /** The older gesture whose cloth, hover and light each one borrows. */
-export const BASE = [0, 1, 2, 3, 4, 5, 4, 2, 2, 3];
+export const BASE = [0, 1, 2, 3, 4, 5, 4, 2, 2, 3, 0, 1, 4, 0, 4, 0, 0, 1, 3, 0, 2];
+/** How the two in plate stand with the weapon drawn: the Warrior trails it, the Paladin holds it across himself. */
+export const STANCE = [{ ht: -.28, bt: -.24, ln: .08, hz: 0, hy: -.03, a: -.95, r: .32, y: -.17, p: -2.35, t: 1.78, g: 1, f: 0 }, { ht: -.2, bt: -.16, ln: .04, hz: 0, hy: -.02, a: -.3, r: .29, y: -.13, p: -1.15, t: .62, g: 1, f: 0 }];
 /** Seconds from the button to the spell leaving the crystal. */
-export const REL = CASTS.map(c => c.D + c.W);
+export const REL = CASTS.map(c => c.D + c.W), DRAW = CASTS.map(c => c.D);
 const LEAD = { ht: .075, ln: .075, hz: .075, hy: .075, bt: .045, lx: .03, lz: .03, le: .03 }; // includes what the joint filter eats
 export class Cast {
   constructor() { this.t = 9; this.w = this.w0 = this.fl = 0; this.kind = 0; this.v = {}; this.v0 = {}; }
   /** A new gesture grows out of wherever the last one was. */
-  start(kind) { const K = CASTS[kind].k; for (const n in K) this.v0[n] = this.w < .03 ? K[n][0] : this.v[n] ?? K[n][0]; this.w0 = this.w; this.t = 0; this.kind = kind; }
+  start(kind) { const K = CASTS[kind].k; this.m = CASTS[kind].m; if (this.m) { this.dp = K.p[1] - K.p[0]; this.dt = K.t[1] - K.t[0]; } for (const n in K) this.v0[n] = this.w < .03 ? K[n][0] : this.v[n] ?? K[n][0]; this.w0 = this.w; this.t = 0; this.kind = kind; }
   stop() { this.t = 9; }
   step(dt) {
     if (this.t > 5) { this.w *= Math.exp(-14 * dt); if (this.w < .004) this.w = 0; this.fl *= Math.exp(-9 * dt); return; }
@@ -56,7 +71,7 @@ const hand = new THREE.Vector3();
 /** rel: where the target is, seen from the body. */
 export function wield(pose, c, rel) {
   const w = c.w, v = c.v; if (w < .002 || v.a === undefined) return; const W = m => pose.w[pose.rig.bone[m]]; place(pose, 'hips'); place(pose, 'body'); C.set(0, .3, 0).applyMatrix4(W('body')); const A = rel + v.a, f = clamp(v.f); hand.set(C.x + Math.sin(A) * v.r, C.y + v.y, C.z + Math.cos(A) * v.r); hand.y = lerp(hand.y, .745, f); reach(pose, 'R', hand, w);
-  const P = rel + v.p, s = Math.sin(v.t); a.set(s * Math.sin(P), Math.cos(v.t), s * Math.cos(P)); pq.setFromRotationMatrix(M1.extractRotation(W('foreR'))).invert(); q1.setFromUnitVectors(Y, a).premultiply(pq); rot(pose.b.staff, q1, w); const g = clamp(v.g) * w; if (g > .01) { place(pose, 'staff'); hand.set(0, c.kind === 4 || c.kind === 6 ? -.2 : .17, 0).applyMatrix4(W('staff')); reach(pose, 'L', hand, g); }
+  const P = rel + v.p, s = Math.sin(v.t); a.set(s * Math.sin(P), Math.cos(v.t), s * Math.cos(P)); pq.setFromRotationMatrix(M1.extractRotation(W('foreR'))).invert(); if (c.m) { /* steel cuts with its edge: the flat of it lies in the plane of the swing */ const dp = c.dp ?? 1, dt = c.dt ?? 0, ct = Math.cos(v.t); b_.set(ct * Math.sin(P) * dt + s * Math.cos(P) * dp, -s * dt, ct * Math.cos(P) * dt - s * Math.sin(P) * dp).addScaledVector(a, -b_.dot(a)); if (b_.lengthSq() < 1e-6) b_.set(Math.cos(P), 0, -Math.sin(P)); b_.normalize(); n.crossVectors(b_, a); q1.setFromRotationMatrix(M1.makeBasis(b_, a, n)); } else q1.setFromUnitVectors(Y, a); q1.premultiply(pq); rot(pose.b.staff, q1, w); const g = clamp(v.g) * w; if (g > .01) { place(pose, 'staff'); hand.set(0, c.m ? -.235 : c.kind === 4 || c.kind === 6 ? -.2 : .17, 0).applyMatrix4(W('staff')); reach(pose, 'L', hand, g); }
 }
 
 /** A small ring of runes that turns round the crystal while it is being filled. */

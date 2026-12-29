@@ -10,12 +10,15 @@ import { TAU, noise3 } from '../engine/util.js';
 const DIRS = [...Array(16)].map((_, i) => { const y = 1 - (i + .5) / 8, a = i * 2.39996, r = Math.sqrt(1 - y * y); return [Math.cos(a) * r, y, Math.sin(a) * r]; });
 /** Per-vertex ambient occlusion from a sparse voxel shell of the mesh. pos/nor: flat arrays, cell: voxel size. */
 export function bakeAO(pos, nor, index, cell, ground = false) {
-  const n = pos.length / 3, S = new Set(), O = 1024, key = (x, y, z) => ((x + O) * 2048 + (z + O)) * 1024 + y + 512, put = (x, y, z) => S.add(key(Math.floor(x / cell), Math.floor(y / cell), Math.floor(z / cell))), out = new Float32Array(n);
+  const n = pos.length / 3, O = 1024, out = new Float32Array(n), key = (x, y, z) => ((x + O) * 2048 + (z + O)) * 1024 + y + 512; let bits = 10; while (1 << bits < (n + index.length / 3) * 2.5) bits++;
+  // The filled cells in one flat table: the same answers as a Set of numbers, several times sooner
+  const T = new Float64Array(1 << bits).fill(-1e15), mask = (1 << bits) - 1, slot = (x, y, z) => (Math.imul(x, 73856093) ^ Math.imul(y, 19349663) ^ Math.imul(z, 83492791)) >>> 0, add = (x, y, z) => { const k = key(x, y, z); let i = slot(x, y, z); for (i = (i ^ i >>> 15) & mask; T[i] !== -1e15; i = i + 1 & mask) if (T[i] === k) return; T[i] = k; };
+  const S = (x, y, z) => { const k = key(x, y, z); let i = slot(x, y, z); for (i = (i ^ i >>> 15) & mask; T[i] !== -1e15; i = i + 1 & mask) if (T[i] === k) return true; return false; }, put = (x, y, z) => add(Math.floor(x / cell), Math.floor(y / cell), Math.floor(z / cell));
   for (let i = 0; i < n; i++) put(pos[i * 3], pos[i * 3 + 1], pos[i * 3 + 2]);
   for (let i = 0; i < index.length; i += 3) { const [a, b, c] = [index[i] * 3, index[i + 1] * 3, index[i + 2] * 3]; put((pos[a] + pos[b] + pos[c]) / 3, (pos[a + 1] + pos[b + 1] + pos[c + 1]) / 3, (pos[a + 2] + pos[b + 2] + pos[c + 2]) / 3); }
   for (let i = 0; i < n; i++) {
     const nx = nor[i * 3], ny = nor[i * 3 + 1], nz2 = nor[i * 3 + 2], x = pos[i * 3] + nx * cell * 1.5, y = pos[i * 3 + 1] + ny * cell * 1.5, z = pos[i * 3 + 2] + nz2 * cell * 1.5; let o = 0, w = 0;
-    for (const d of DIRS) { const k = d[0] * nx + d[1] * ny + d[2] * nz2; if (k < .15) continue; w += k; for (const s of [1, 2.2, 3.8, 6]) { const Y = y + d[1] * cell * s; if ((ground && Y < 0) || S.has(key(Math.floor((x + d[0] * cell * s) / cell), Math.floor(Y / cell), Math.floor((z + d[2] * cell * s) / cell)))) { o += k * (1 - s / 9); break; } } }
+    for (const d of DIRS) { const k = d[0] * nx + d[1] * ny + d[2] * nz2; if (k < .15) continue; w += k; for (const s of [1, 2.2, 3.8, 6]) { const Y = y + d[1] * cell * s; if ((ground && Y < 0) || S(Math.floor((x + d[0] * cell * s) / cell), Math.floor(Y / cell), Math.floor((z + d[2] * cell * s) / cell))) { o += k * (1 - s / 9); break; } } }
     out[i] = 1 - (w ? o / w : 0);
   } return out;
 }

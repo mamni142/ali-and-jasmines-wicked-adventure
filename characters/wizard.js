@@ -1,6 +1,6 @@
 // Ali the wizard: tailored long coat, short mantle, soft brimmed hat. Also home of the shared hero animation set.
 import * as THREE from 'three/webgpu';
-import { lathe, tube, blob, block, ring, piece as P, part, compile, leaf } from './sculpt.js';
+import { lathe, tube, blob, block, ring, piece as P, part, compile, leaf, seam } from './sculpt.js';
 import { hood, embersEyes, limb, hand, boot, foot } from './anatomy.js';
 import { TAU, lerp, smooth, clamp, noise3 } from '../engine/util.js';
 const GOLD = 0xc9892e, GOLD2 = 0xf0c25c, PLUM = 0x24152f, PLUM2 = 0x4d3260, LEATHER = 0x3a2018, LEATHER2 = 0x7a4a2c, CLOTH = 0x8c8c8c, CLOTH2 = 0xc4c4c4, DEEP = 0x565656, SCARF = 0xc4872a, SCARF2 = 0xf6d68a, SKIN = 0xa9683f, SKIN2 = 0xc4895c, HAIR = 0x0c080b, HAIR2 = 0x2b1a18;
@@ -33,7 +33,8 @@ export const buildWizard = () => compile([
     P(block(.07, .1, .036, .3), 0x2c2a5c, { c2: 0x5a57a6, at: [.17, -.05, .012], rot: [0, 1.35, .1] }), P(block(.058, .088, .041, .2), 0xe8d8b0, { at: [.172, -.05, .013], rot: [0, 1.35, .1] }), P(block(.02, .03, .043, .3), GOLD, { c2: GOLD2, at: [.176, -.05, .02], rot: [0, 1.35, .1] }), P(tube([[0, .42, 0], [0, .5, .01]], .05, 4, 12), SKIN, { c2: SKIN2 })
   ]),
   part('cloak', 'body', [0, .385, -.035], [
-    P(lathe([[.4, -.96], [.345, -.72], [.272, -.42], [.205, -.13], [.12, .02]], 52, 22, { n: 7, fold: t => .1 * (1 - t) ** 1.1, arc: [1.32, TAU - 1.32], sz: .78, hem: (a, t) => (1 - t) ** 3 * cos(a * 7) * .03 }), DEEP, { c2: CLOTH2, dye: 1 }), P(lathe([[.388, -.957], [.333, -.72], [.26, -.42], [.193, -.13], [.11, .01]], 52, 22, { n: 7, fold: t => .1 * (1 - t) ** 1.1, arc: [1.33, TAU - 1.33], sz: .775, hem: (a, t) => (1 - t) ** 3 * cos(a * 7) * .03 }), 0x160a20, { c2: 0x3c2352 }), P(ring(.4, -.96, .0085, { n: 7, f: .1, seg: 52, arc: [1.32, TAU - 1.32], sz: .78, hem: a => cos(a * 7) * .03 }), GOLD, { c2: GOLD2 })
+    P(lathe([[.4, -.96], [.345, -.72], [.272, -.42], [.205, -.13], [.12, .02]], 52, 22, { n: 7, fold: t => .1 * (1 - t) ** 1.1, arc: [1.32, TAU - 1.32], sz: .78, hem: (a, t) => (1 - t) ** 3 * cos(a * 7) * .03 }), DEEP, { c2: CLOTH2, dye: 1 }), P(lathe([[.388, -.957], [.333, -.72], [.26, -.42], [.193, -.13], [.11, .01]], 52, 22, { n: 7, fold: t => .1 * (1 - t) ** 1.1, arc: [1.33, TAU - 1.33], sz: .775, hem: (a, t) => (1 - t) ** 3 * cos(a * 7) * .03 }), 0x160a20, { c2: 0x3c2352 }), P(ring(.4, -.96, .0085, { n: 7, f: .1, seg: 52, arc: [1.32, TAU - 1.32], sz: .78, hem: a => cos(a * 7) * .03 }), GOLD, { c2: GOLD2 }),
+    ...[-.05, .05].map(d => P(seam([[.4, -.96], [.345, -.72], [.272, -.42], [.205, -.13], [.12, .02]], 22, TAU / 2 + d, .0052, { n: 7, fold: t => .1 * (1 - t) ** 1.1, sz: .78, hem: (a, t) => (1 - t) ** 3 * cos(a * 7) * .03 }), GOLD, { c2: GOLD2 })) // a double seam of gold down the back
   ], { dir: 'down', L: .96, over: 2, chain: { k: 58, c: 6.2, g: .7, soft: .5, fwd: .06, side: .5, kick: .75, top: -.3 } }),
   part('mantle', 'body', [0, .4, -.004], [
     P(lathe([[.292, -.215], [.276, -.13], [.222, -.03], [.12, .03]], 72, 14, { n: 6, fold: t => .022 * (1 - t), sz: .84, hem: (a, t) => (1 - t) ** 2 * cos(a * 2) * -.03 }), DEEP, { c2: CLOTH, dye: 1 }), P(ring(.292, -.215, .0085, { n: 6, f: .022, seg: 72, rad: 8, sz: .84, hem: a => cos(a * 2) * -.03 }), GOLD, { c2: GOLD2 }),

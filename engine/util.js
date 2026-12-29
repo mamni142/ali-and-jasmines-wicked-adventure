@@ -21,6 +21,8 @@ export function noise3(x, y, z) {
 /** Damped spring used for hats, cloaks and scarves. */
 /** A soft follower without overshoot: sets off gently, arrives gently, and behaves the same at any frame rate. s holds the place in s[k] and its speed in s[v]. */
 export function glide(s, k, v, to, w, dt) { const e = Math.exp(-w * dt), d = s[k] - to, q = ((s[v] || 0) + w * d) * dt; s[v] = ((s[v] || 0) - w * q) * e; return s[k] = to + (d + q) * e; }
+/** Filter in place: the same array lives on, so nothing is left for the garbage collector. */
+export function keep(a, f) { let n = 0; for (let i = 0; i < a.length; i++) { const v = a[i]; if (f(v)) a[n++] = v; } a.length = n; return a; }
 export class Spring {
   constructor(k = 120, c = 10) { this.k = k; this.c = c; this.x = 0; this.v = 0; }
   step(target, dt) { let n = Math.max(1, Math.ceil(dt / .008)), h = dt / n; while (n--) { this.v += ((target - this.x) * this.k - this.v * this.c) * h; this.x += this.v * h; } return this.x; }

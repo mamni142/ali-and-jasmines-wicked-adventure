@@ -30,7 +30,7 @@ export class Feet {
         if (Math.abs(u) <= h && !far) { if (f.sw) { f.sw = null; onStep?.(f.lx, f.lz); } const q = Math.max(0, u / h - .2) / .8; p = q * lerp(.35, .95, run); f.ly = damp(f.ly, 0, 60, dt); }
         else {
           const hop = Math.abs(u) <= h, q = hop ? Math.min(1, (f.sw?.hop ? f.sw.q : 0) + dt / .1) : (u > 0 ? u - h : u + 1 - h) / (1 - duty); if (!f.sw || q < f.sw.q - .3) f.sw = { hop, q: 0, q0: Math.min(q, .8), x: f.lx, y: f.ly, z: f.lz, yaw: f.lyaw }; const w = f.sw; w.q = q; const e0 = clamp((q - w.q0) / (1 - w.q0)), e = ez(e0), X = f.s * .066 * k, Z = BALL * k * .9, ahead = A * k;
-          f.lx = lerp(w.x, o.x + X * c + Z * s + this.dx * ahead, e); f.lz = lerp(w.z, o.z + Z * c - X * s + this.dz * ahead, e); f.ly = w.y * (1 - e) + Math.sin(Math.PI * e0 ** .8) * lerp(.05, .2, run); f.lyaw = w.yaw + angDiff(w.yaw, o.yaw + f.s * .05) * e; p = lerp(lerp(.6, 1.15, run), -.16, smooth(.1, .82, q)) * (1 - smooth(.86, 1, q));
+          f.lx = lerp(w.x, o.x + X * c + Z * s + this.dx * ahead, e); f.lz = lerp(w.z, o.z + Z * c - X * s + this.dz * ahead, e); f.ly = w.y * (1 - e) + Math.sin(Math.PI * e0 ** .8) * (lerp(.05, .2, run) + (o.wade || 0) * .11); f.lyaw = w.yaw + angDiff(w.yaw, o.yaw + f.s * .05) * e; p = lerp(lerp(.6, 1.15, run), -.16, smooth(.1, .82, q)) * (1 - smooth(.86, 1, q));
         }
         f.lp = damp(f.lp, p, 38, dt); f.u = 1;
       }
@@ -58,17 +58,19 @@ export class Feet {
 /* ------------------------------------------------ keeping props out of bodies ------------------------------------------------ */
 const m = new THREE.Matrix4(), po = new THREE.Vector3(), sc = new THREE.Vector3(), O = new THREE.Vector3(), Q = new THREE.Vector3(), N = new THREE.Vector3(), ax = new THREE.Vector3(), best = new THREE.Vector3(), arm = new THREE.Vector3(), dq = new THREE.Quaternion(), pq = new THREE.Quaternion(), lq = new THREE.Quaternion();
 export const place = (pose, n) => { const i = pose.rig.bone[n], p = pose.rig.parts[i], b = pose.b[n]; m.compose(po.set(p.at[0] + b.x, p.at[1] + b.y, p.at[2] + b.z), lq.setFromEuler(E.set(b.rx, b.ry, b.rz, 'YXZ')), sc.set(b.sx, b.sy, b.sz)); p.parent ? pose.w[i].multiplyMatrices(pose.w[pose.rig.bone[p.parent]], m) : pose.w[i].copy(m); return pose.w[i]; };
+const VP = Array.from({ length: 10 }, () => new THREE.Vector3()), GUARDED = ['hips', 'body', 'head'], IV = new THREE.Quaternion(), CHEST = [[0, .29, 0], [0, .12, 0], [0, -.06, 0]];
 const STAFF = [[0, -.7, .02], [0, -.55, .02], [0, -.4, .02], [0, -.27, .02], [0, -.14, .02], [0, .14, .025], [0, .27, .03], [0, .4, .045], [.02, .52, .075], [.03, .64, .115], [.03, .75, .1]];
+const STAFFS_ = STAFF.map(p => ['staff', p[0], p[1], 0, p[2]]);
 /** hero: { head: [x, y, z, r], hat?: [x, y, z, r] } in head space */
 export function guard(pose, hero, k = 1) {
-  const b = pose.b; for (const n of ['hips', 'body', 'head']) place(pose, n); const W = n => pose.w[pose.rig.bone[n]], body = W('body'), at = (M, q) => new THREE.Vector3(q[0], q[1], q[2]).applyMatrix4(M);
-  const head = [at(W('head'), hero.head), hero.head[3]], hat = hero.hat && [at(W('head'), hero.hat), hero.hat[3]], chest = [[at(body, [0, .29, 0]), .14], [at(body, [0, .12, 0]), .125], [at(body, [0, -.06, 0]), .14]], hard = [head, ...(hat ? [hat] : []), ...chest];
-  const turn = (name, pts, obs, chain, floor, tries) => { for (let it = 0; it < tries; it++) {
+  const b = pose.b; for (const n of GUARDED) place(pose, n); const W = n => pose.w[pose.rig.bone[n]], body = W('body'), at = (M, q) => VP[vi++].set(q[0], q[1], q[2]).applyMatrix4(M); let vi = 0;
+  const head = [at(W('head'), hero.head), hero.head[3]], hat = hero.hat && [at(W('head'), hero.hat), hero.hat[3]], chest = [[at(body, CHEST[0]), .14], [at(body, CHEST[1]), .125], [at(body, CHEST[2]), .14]], hard = [head, ...(hat ? [hat] : []), ...chest];
+  const STAFFS = pose.rig.arms ? [] : STAFFS_; const turn = (name, pts, obs, chain, floor, tries) => { for (let it = 0; it < tries; it++) {
     for (const n of chain) place(pose, n); let deep = .002; O.setFromMatrixPosition(W(name));
     for (const [part, x, y, z, r] of pts) { Q.set(x, y, z).applyMatrix4(W(part)); for (const [c, R] of obs) { N.subVectors(Q, c); const d = N.length() || 1e-4, e = R + r - d; if (e > deep) { deep = e; best.copy(N).multiplyScalar(e / d); arm.subVectors(Q, O); } } if (floor && .02 - Q.y > deep) { deep = .02 - Q.y; best.set(0, deep, 0); arm.subVectors(Q, O); } }
     if (deep <= .002) return; ax.crossVectors(arm, best); const l = ax.length(), a2 = arm.lengthSq(); if (l < 1e-5) return; dq.setFromAxisAngle(ax.divideScalar(l), Math.min(.5, l / a2 * 1.05) * k);
-    const p = pose.rig.parts[pose.rig.bone[name]], q = b[name]; pq.setFromRotationMatrix(m.extractRotation(W(p.parent))); lq.setFromEuler(E.set(q.rx, q.ry, q.rz, 'YXZ')); lq.premultiply(pq.clone().invert().multiply(dq).multiply(pq)); E.setFromQuaternion(lq, 'YXZ'); q.rx = E.x; q.ry = E.y; q.rz = E.z;
+    const p = pose.rig.parts[pose.rig.bone[name]], q = b[name]; pq.setFromRotationMatrix(m.extractRotation(W(p.parent))); lq.setFromEuler(E.set(q.rx, q.ry, q.rz, 'YXZ')); lq.premultiply(IV.copy(pq).invert().multiply(dq).multiply(pq)); E.setFromQuaternion(lq, 'YXZ'); q.rx = E.x; q.ry = E.y; q.rz = E.z;
   } for (const n of chain) place(pose, n); };
   for (const s of ['L', 'R']) { const F = 'fore' + s, A = 'arm' + s, c = hero.cuff || .06; turn(A, [[F, 0, 0, 0, .045], [F, 0, -.13, 0, .045], [F, 0, -.21, 0, c], [F, 0, -.3, .02, .072]], [[head[0], head[1] - .012], ...chest], [A, F], true, 5); }
-  turn('staff', STAFF.map(p => ['staff', p[0], p[1], 0, p[2]]), hard, ['staff'], true, 9);
+  turn('staff', STAFFS, hard, ['staff'], true, 9);
 }

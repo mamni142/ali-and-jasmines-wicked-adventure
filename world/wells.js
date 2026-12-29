@@ -8,11 +8,11 @@ import { TAU, rand, damp } from '../engine/util.js';
 import { place, roadAt } from './worldMap.js';
 // The first seven pairs were set out in the old, smaller land; the rest stand where the roads have grown long. The wide roads push them a little aside.
 export const WELLS = [...[[-3.6, 38.5, 0], [4.6, 38.5, 1], [-45.4, -12.6, 0], [-38.6, -12.6, 1], [38.6, -8.6, 0], [45.2, -8.6, 1], [-64.5, 26, 0], [-67.6, 19.4, 1], [-45.2, -65.1, 0], [-51.8, -62.3, 1], [57.2, -60.4, 0], [50.8, -63.6, 1], [67.3, 33.4, 0], [70.7, 27, 1]].map(([x, z, m]) => [...place(x, z), m]),
-  [-63.5, -57, 0], [-52.5, -57, 1], [55, -56, 0], [67, -58, 1], [9.5, -90.5, 0], [16.5, -90, 1], [43.5, 63, 0], [48.5, 72, 1], [-72, 41.5, 0], [-62, 52.5, 1], [-34.5, -3.5, 0], [-33, -12.5, 1]].map(([x, z, mana]) => { for (let n = 0; n < 30 && roadAt(x, z) < 3.15; n++) { const e = .4, a = roadAt(x + e, z) - roadAt(x - e, z), b = roadAt(x, z + e) - roadAt(x, z - e), l = Math.hypot(a, b) || 1; x += a / l * .2; z += b / l * .2; } return { x, z, mana, cd: 0, full: 1 }; });
+  [-63.5, -57, 0], [-52.5, -57, 1], [55, -56, 0], [67, -58, 1], [9.5, -90.5, 0], [16.5, -90, 1], [43.5, 63, 0], [48.5, 72, 1], [-72, 41.5, 0], [-62, 52.5, 1], [-34.5, -3.5, 0], [-33, -12.5, 1]].map(([x, z, mana]) => { for (let n = 0; n < 30 && roadAt(x, z) < 3.15; n++) { const e = .4, a = roadAt(x + e, z) - roadAt(x - e, z), b = roadAt(x, z + e) - roadAt(x, z - e), l = Math.hypot(a, b) || 1; x += a / l * .2; z += b / l * .2; } return { x, z, mana, cd: 0, full: 1 }; }).concat([[-20.5, -411.5, 0], [-7.5, -411.5, 1]].map(([x, z, mana]) => ({ x, z, mana, y: 34, cd: 0, full: 1 }))); // the last two stand high on the mountain
 const REST = 60, HUE = [0xff4a5c, 0x5aa2ff], CSS = ['#ff9aa2', '#a8ccff'];
 export class Wells {
   constructor(group, { kit, solid, pool, glows }) {
-    const I = this.I = instanced(new THREE.CircleGeometry(.88, 40).rotateX(-Math.PI / 2), WELLS.length, 8); WELLS.forEach((w, i) => { kit.put(w.mana ? 'wellM' : 'wellH', w.x, 0, w.z); solid({ x: w.x, z: w.z, r: 1.22, h: .7 }); pool(w.x, w.z, 1.9); I.a.set([w.x, .74, w.z, i * .37, w.mana, 1, 1, 0], i * 8); });
+    const I = this.I = instanced(new THREE.CircleGeometry(.88, 40).rotateX(-Math.PI / 2), WELLS.length, 8); WELLS.forEach((w, i) => { kit.put(w.mana ? 'wellM' : 'wellH', w.x, w.y || 0, w.z); solid({ x: w.x, z: w.z, r: 1.22, h: .7 }); pool(w.x, w.z, 1.9); I.a.set([w.x, .74 + (w.y || 0), w.z, i * .37, w.mana, 1, 1, 0], i * 8); });
     const m = new THREE.MeshBasicNodeMaterial(), a = attribute('i0', 'vec4'), b = attribute('i1', 'vec4'), p = varying(positionGeometry.xz), T = U.time, B = varying(b), sd = varying(a.w);
     m.positionNode = vec3(positionGeometry.x.mul(b.z).add(a.x), a.y.sub(b.y.oneMinus().mul(.34)).add(sin(T.mul(1.6).add(positionGeometry.x.mul(5)).add(a.w.mul(9))).mul(.012)), positionGeometry.z.mul(b.z).add(a.z));
     m.colorNode = Fn(() => { // two sheets of noise wound round the middle against each other
@@ -24,7 +24,7 @@ export class Wells {
         const lean = U.view.xz.mul(-.5), w = p.add(sd), net = (q, t) => smoothstep(.07, 0, abs(texture(noiseTex, q.add(t)).r.sub(texture(noiseTex, q.mul(1.23).sub(t).add(.4)).g))).pow(1.6), lo = net(w.add(lean.mul(.5)).mul(.42), vec2(T.mul(.03), T.mul(.021))), hi = net(w.add(lean.mul(.12)).mul(.75), vec2(T.mul(-.035), T.mul(.03))), bub = texture(noiseTex, w.mul(1.5)), lap = smoothstep(.3, .95, sin(r.oneMinus().mul(24).sub(T.mul(3.5)).add(bub.r.mul(4)))).mul(smoothstep(.62, .95, r)).mul(smoothstep(.38, .6, bub.g)), nn = normalize(vec3(n1.sub(n2).mul(1.1).add(bub.g.sub(.5).mul(.5)), 1, n2.sub(.5).mul(1.1).add(bub.r.sub(.5).mul(.5)))), hv = normalize(normalize(vec3(-.62, 1, .42)).add(U.view)); c.addAssign(hot.mul(lo.mul(.32).add(hi.mul(.24)))); c.assign(mix(c, hot.mul(.35).add(vec3(.5, .58, .66)), lap.mul(.6))); c.addAssign(vec3(1.2, 1.1, 1).mul(dot(nn, hv).max(0).pow(160)).mul(1.1)); }
       c.mulAssign(smoothstep(1, .84, r).mul(.72).add(.28)); c.addAssign(vec3(.5, .55, .7).mul(smoothstep(.6, .78, texture(noiseTex, p.mul(.35).add(vec2(T.mul(.03), sd))).r)).mul(.16)); return vec4(c.mul(full.mul(.9).add(.1)), 1);
     })();
-    const q = new THREE.Mesh(I.g, m); q.frustumCulled = false; group.add(q); for (const w of WELLS) glows.push([w.x, .95, w.z, 1.7, w.mana ? 2 : 1]); glows.push([FOUNT.x, FOUNT.y, FOUNT.z, 2, 2]);
+    const q = new THREE.Mesh(I.g, m); q.frustumCulled = false; group.add(q); for (const w of WELLS) glows.push([w.x, .95 + (w.y || 0), w.z, 1.7, w.mana ? 2 : 1]); glows.push([FOUNT.x, FOUNT.y, FOUNT.z, 2, 2]);
   }
   reset() { for (const w of WELLS) { w.cd = 0; w.full = 1; } this.dirty = true; }
   near(x, z) { return WELLS.find(w => (w.x - x) ** 2 + (w.z - z) ** 2 < 5.8); }
@@ -37,7 +37,7 @@ export class Wells {
   }
   update(dt, t, fx, px, pz) {
     let ch = this.dirty; this.dirty = false; WELLS.forEach((w, i) => { if (w.cd > 0) w.cd -= dt; const f = w.cd > 0 ? Math.max(.06, 1 - w.cd / REST) * .9 : 1, o = w.full; w.full = damp(w.full, f, w.cd > REST - 2 ? 4 : 1.5, dt); if (Math.abs(w.full - o) > 1e-4) { this.I.a[i * 8 + 5] = w.full; ch = true; }
-      if (fx && Math.abs(w.x - px) < 15 && Math.abs(w.z - pz) < 13 && Math.random() < dt * 11 * w.full) { const a = rand(TAU), r = rand(.7); fx.embers(w.x + Math.cos(a) * r, .85, w.z + Math.sin(a) * r, 1, Math.random() < .25 ? 0xffffff : HUE[w.mana], { dir: a + 1.6, cone: .3, speed: .35, up: rand(.7, 1.5), g: -.12, life: rand(1.6, 2.6), size: rand(.018, .034), drag: .5, i: 1.7 }); } });
+      if (fx && Math.abs(w.x - px) < 15 && Math.abs(w.z - pz) < 13 && Math.random() < dt * 11 * w.full) { const a = rand(TAU), r = rand(.7); fx.embers(w.x + Math.cos(a) * r, .85 + (w.y ? w.y - U.lift.value : 0), w.z + Math.sin(a) * r, 1, Math.random() < .25 ? 0xffffff : HUE[w.mana], { dir: a + 1.6, cone: .3, speed: .35, up: rand(.7, 1.5), g: -.12, life: rand(1.6, 2.6), size: rand(.018, .034), drag: .5, i: 1.7 }); } });
     if (ch) this.I.buf.needsUpdate = true;
   }
 }

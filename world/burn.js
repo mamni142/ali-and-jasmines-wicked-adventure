@@ -29,6 +29,9 @@ export const clothBurn = i => cloth.element(i).x, clothHeat = i => cloth.element
 /** Trees that were bumped or blasted: where, when, how hard. */
 export const jolts = uniformArray([...Array(4)].map(() => new THREE.Vector4(0, 0, -99, 0)), 'vec4');
 
+/** Where frost has just gone by: x, z, reach, how white it still is. */
+const chill = uniformArray([...Array(3)].map(() => new THREE.Vector4(0, 0, 1, 0)), 'vec4');
+export const rimeAt = xz => { let o = float(0); for (let i = 0; i < 3; i++) { const q = chill.element(i), d = xz.sub(q.xy); o = o.max(smoothstep(1, .55, d.dot(d).div(q.z.mul(q.z))).mul(q.w)); } return o; };
 export class Burn {
   constructor(banners) { this.banners = banners.map(([x, z, a]) => ({ x, z: z + .24, a, p: 0, on: false })); this.dirty = false; this.creep = []; this.hissT = 0; }
   static plant(x, z, kind = 1) { const i = cellOf(x), j = cellOf(z); if (known(i, j)) lush[plot(i, j)] |= kind; }
@@ -42,10 +45,9 @@ export class Burn {
     const fx = g.fx, low = g.fx.blaze.live.length < 90; if (!lit.length) { if (!this.fuel(x, z)) fx.embers(x + rand(-.3, .3) * r, .06, z + rand(-.3, .3) * r, 2, 0xff8a2a, { speed: 1.2, up: 1.4, g: 5, life: .5, size: .02 }); } // bare stone: a few sparks, nothing to burn
     if (cold && lit.length) { // snow: no soot, it sinks away into meltwater and goes up white
       for (let i = 0, n = Math.min(9, 2 + Math.ceil(lit.length * .16)); i < n; i++) { const [X, Z, w] = lit[Math.random() * lit.length | 0]; g.after(w + rand(.7), () => { this.cloud(g, X, .12, Z, rand(.32, .6)); if (i < 4) fx.embers(X, .08, Z, 2, 0xcdefff, { speed: .9, up: 1.8, g: 7, life: .5, size: .022, e: 0, i: .8 }); }); if (i < 5) g.after(w + rand(1.2, 5), () => fx.sprite(S.SMOKE, X, .2, Z, rand(.22, .4), rand(1.8, 2.8), 0xd5e6ee, { vy: rand(.5, .95), vx: rand(.1, .35), grow: .7, a: .26 })); } if (T - this.hissT > .35) { this.hissT = T; g.sound.hiss?.(4600, 2200, .9, .1, { q: .5, a: .01, to: 1400 }); }
-      for (let i = 0, n = Math.min(4, lit.length); i < n && low; i++) { const l = lit[Math.random() * lit.length | 0]; fx.blaze.add(l[0], l[1], rand(.14, .22), rand(.14, .2), rand(.4, .7), { delay: l[2] }); }
     } else for (let i = 0, n = Math.min(16, Math.ceil(lit.length * .55)); i < n; i++) { const [X, Z, w, bush] = lit[Math.random() * lit.length | 0], px = X + rand(-.14, .14), pz = Z + rand(-.14, .14);
-      if (low) fx.blaze.add(px, pz, bush ? rand(.45, .75) : rand(.15, .27), bush ? rand(.28, .4) : rand(.15, .25), rand(.9, 1.7), { delay: w + rand(.15), y: bush ? rand(.1, .5) : 0 }); // low and wide, in among the blades
-      g.after(w + .15, () => fx.embers(px, .12, pz, 1, Math.random() < .4 ? 0xffd070 : 0xff6a14, { speed: .5, up: 1.8, g: -.6, life: 1.1, size: .02, drag: .9 }));
+      if (low && bush) fx.blaze.add(px, pz, bush ? rand(.45, .75) : rand(.15, .27), bush ? rand(.28, .4) : rand(.15, .25), rand(.9, 1.7), { delay: w + rand(.15), y: rand(.1, .5) }); // low and wide, in among the blades
+      g.after(w + .15, () => fx.embers(px, .12, pz, bush ? 1 : 3, Math.random() < .4 ? 0xffd070 : 0xff6a14, { speed: .5, up: 1.8, g: -.6, life: 1.1, size: .02, drag: .9 }));
       if (i < 6) g.after(w + rand(.5, 3), () => fx.sprite(S.SMOKE, px, .22, pz, rand(.13, .22), rand(1.6, 2.5), 0x5a5358, { vy: rand(.45, .8), vx: rand(.12, .4), grow: .4, a: .2 })); }
     for (const u of g.world.urns) if (u.crate && u.alive && !u.hot && Math.hypot(u.x - x, u.z - z) < r + .35) this.kindle(g, u);
     if (gen < 3 && !cold) for (let i = 0; i < (gen ? 1 : 3) && lit.length > 3; i++) { const l = lit[Math.random() * lit.length | 0], a = Math.atan2(l[1] - z, l[0] - x) + rand(-.6, .6); if (this.creep.length < 26) this.creep.push({ x: x + Math.cos(a) * (r + rand(.1, .5)), z: z + Math.sin(a) * (r + rand(.1, .5)), t: r / speed + rand(.55, .8), gen: gen + 1 }); } // it feels its way into what grows next to it
@@ -58,6 +60,8 @@ export class Burn {
   kindle(g, u) { u.hot = true; for (let i = 0; i < 12; i++) g.after(i * .13, () => { if (!u.alive || !u.hot) return; const a = rand(TAU), q = .3 * u.s; g.fx.blaze.add(u.x + Math.cos(a) * q, u.z + Math.sin(a) * q + .06, rand(.24, .42), rand(.16, .24), rand(.45, .75), { y: rand(.15, .6) }); g.fx.embers(u.x, .7, u.z, 1, 0xff9a30, { speed: .7, up: 2, g: -.4, life: 1, size: .022 }); if (i % 3 === 0) g.fx.sprite(S.SMOKE, u.x, .8, u.z, .3, 1.6, 0x3a3336, { vy: .9, vx: .2, grow: .6, a: .28 }); }); g.after(1.7, () => { if (u.alive && u.hot) g.breakUrns(u.x, u.z, .02); u.hot = false; }); }
   /** Frost on fire: flames die, embers turn to wet ash, and it all goes up as steam. */
   douse(g, x, z, r) {
+    if (r > 1.2 && !snowy(x, z)) { const q = chill.array[this.ci = ((this.ci || 0) + 1) % 3]; q.set(x, z, r * 1.15, 1); }
+    g.world.fires?.touch(g, x, z, r, 'frost');
     g.world.water?.frost(g, x, z, r); const T = g.t, c = CELL, a = cellOf, hot = []; for (let j = a(z - r); j <= a(z + r); j++) for (let i = a(x - r); i <= a(x + r); i++) { if (!known(i, j)) continue; const k = wrap(i, j), was = data[k], L = lush[plot(i, j)]; if (was >= NEVER) continue; const age = T - was, X = (i + .5) * c, Z = (j + .5) * c; if (age > 9 || (X - x) ** 2 + (Z - z) ** 2 > r * r) continue; if (!L) data[k] = Math.min(was, T - 12.5); else if (!(L & 2) && age < 5.5 || age < 0) data[k] = age < 0 ? NEVER : T - 5.5; this.dirty = true; if (age < 5) hot.push([X, Z]); }
     for (const u of g.world.urns) if (u.hot && Math.hypot(u.x - x, u.z - z) < r + .4) { u.hot = false; hot.push([u.x, u.z]); }
     this.creep = this.creep.filter(s => (s.x - x) ** 2 + (s.z - z) ** 2 > (r + .6) ** 2); let n = 0; for (const f of g.fx.blaze.live) if ((f.x - x) ** 2 + (f.z - z) ** 2 < r * r) { f.dur = Math.min(f.dur, f.t + .1); if (f.delay > 0) f.dead = true; n++; }
@@ -74,6 +78,7 @@ export class Burn {
   keep(k) { if (!this.stay) { this.stay = new Uint8Array(N * N); for (let j = -LN / 2 + 1; j < LN / 2 - 1; j++) for (let i = -LN / 2 + 1; i < LN / 2 - 1; i++) if (lush[plot(i, j)] & 2) for (let b = -1; b < 2; b++) for (let a = -1; a < 2; a++) this.stay[wrap(i + a, j + b)] = 1; } return this.stay[k]; }
   reset(T) { data.fill(NEVER); this.creep.length = 0; this.dirty = true; fresh.value = T; for (const b of this.banners) { b.on = b.wet = false; b.p = 0; } }
   update(g, dt) {
+    for (const q of chill.array) if (q.w > 0) q.w = Math.max(0, q.w - dt / 6);
     for (let i = this.creep.length - 1; i >= 0; i--) { const s = this.creep[i]; if ((s.t -= dt) <= 0) { this.creep.splice(i, 1); this.ignite(g, s.x, s.z, .85, 1.6, s.gen); } }
     if (this.mendT && g.t > this.mendT) { this.mendT = 0; for (let k = 0; k < data.length; k++) if (data[k] < fresh.value) data[k] = NEVER; this.dirty = true; } if (this.any && g.t - epoch.value > 26) this.dirty = true;
     if (this.dirty) { this.bake(g.t); this.dirty = false; }

@@ -2,9 +2,9 @@
 // Wind, dashes and shockwaves bend the tips; the same slow flicker drives the lights.
 import * as THREE from 'three/webgpu';
 import { Fn, attribute, varying, vec2, vec3, vec4, float, sin, abs, mix, step, smoothstep, max, dot, cross, length, normalize, positionGeometry } from 'three/tsl';
-import { U, nz, PREMULT, unveil, indoors } from './shaders.js';
+import { U, nz, SPELL as PREMULT, unveil, indoors } from './shaders.js';
 import { instanced } from './vfx.js';
-import { rand, TAU } from './util.js';
+import { rand, TAU, keep } from './util.js';
 
 /** Smooth flicker around 1: three sines that never line up plus a slow drift. No strobing. */
 export const flicker = (t, s) => 1 + Math.sin(t * 2.3 + s * 5.1) * .045 + Math.sin(t * 5.7 + s * 2.7) * .04 + Math.sin(t * 9.1 + s * 8.3) * .025 + Math.sin(t * .61 + s) * .06;
@@ -41,7 +41,7 @@ if (open.length) { const n = open.length, I = instanced(tear(), n * 2, 8); open.
   const wisps = list.filter(f => f.wisp); if (wisps.length) { const I = instanced(sheet(14), wisps.length * 2, 8); wisps.forEach((f, i) => { for (let k = 0; k < 2; k++) I.a.set([f.x + (k ? .09 : -.07), f.y + f.h * .8, f.z, f.wisp * (k ? .8 : 1), .3, .37 * k + .11 * i, 0, 0], (i * 2 + k) * 8); }); add(I, wispMaterial()); }
   const big = list.filter(f => !f.small || f.sparks);
   /** Two or three sparks a second from each fire near enough to see. */
-  return (dt, fx, px, pz, H) => { for (const f of big) if ((!H || Math.abs(f.y - 1 - H.H) < 3) && Math.abs(f.x - px) < 17 && Math.abs(f.z - pz) < 14 && Math.random() < dt * 2.6 * (f.rate ?? 1)) { const a = rand(TAU); fx.embers(f.x + Math.cos(a) * f.r * .6, f.y - (H?.H || 0) + f.h * rand(.35, .8), f.z + Math.sin(a) * f.r * .6, 1, Math.random() < .4 ? 0xffc468 : 0xff7a22, { dir: a + 1.4, cone: .3, speed: f.small ? .5 : 1.1, up: f.small ? .8 : 1.7, g: -.5, life: rand(1.3, 2.2), size: f.small ? .016 : .026, drag: .7 }); } };
+  return (dt, fx, px, pz, H) => { for (const f of big) if (!f.off && (!H || Math.abs(f.y - 1 - H.H) < 3) && Math.abs(f.x - px) < 17 && Math.abs(f.z - pz) < 14 && Math.random() < dt * 4.6 * (f.rate ?? 1)) { const a = rand(TAU); fx.embers(f.x + Math.cos(a) * f.r * .6, f.y - (H?.H || 0) + f.h * rand(.35, .8), f.z + Math.sin(a) * f.r * .6, 1, Math.random() < .4 ? 0xffc468 : 0xff7a22, { dir: a + 1.4, cone: .3, speed: f.small ? .5 : 1.1, up: f.small ? .8 : 1.7, g: -.5, life: rand(1.3, 2.2), size: f.small ? .016 : .026, drag: .7 }); } };
 }
 
 /** One lick of fire with a body: round at the foot, drawn out to a curling tip. */
@@ -61,7 +61,7 @@ function tearMaterial() {
     const v = G.y, dir = normalize(G.xz.add(1e-4)), right = normalize(vec2(V.z, V.x.negate())), n = normalize(vec3(dir.x, v.sub(.32).mul(.9), dir.y)), face = dot(n, V).clamp(0, 1), side = dot(dir, right), s0 = D.y.mul(9), core = D.w;
     const n1 = nz(vec2(side.mul(.16).add(s0), v.mul(.34).sub(T.mul(.66)))).toVar(), n2 = nz(vec2(side.mul(.36).add(n1.g.sub(.5).mul(.3)).sub(s0), v.mul(.75).sub(T.mul(1.25)))).toVar(), n3 = nz(vec2(side.mul(.9).add(n2.r.sub(.5).mul(.3)), v.mul(1.5).sub(T.mul(2.1)).add(s0))).g, turb = n1.r.mul(.5).add(n2.g.mul(.34)).add(n3.mul(.16)).sub(.5);
     const k = face.pow(.8).mul(.95).add(turb.mul(2.1).mul(smoothstep(.02, .55, v))).sub(v.pow(1.3).mul(.62)).sub(.06).toVar(), body = smoothstep(.06, .34, k).mul(smoothstep(0, .1, v)), heat = k.mul(.62).add(v.oneMinus().pow(1.6).mul(.5)).add(turb.mul(.55)).add(core.mul(.16));
-    const tone = mix(mix(mix(vec3(.5, .022, .002), vec3(1.35, .19, .008), smoothstep(.1, .36, heat)), vec3(1.75, .62, .05), smoothstep(.34, .62, heat)), vec3(2.3, 1.75, .92), smoothstep(.68, .98, heat));
+    const tone = mix(mix(mix(vec3(.03, .012, .012), mix(vec3(.5, .018, .002), vec3(1.45, .17, .006), smoothstep(.12, .36, heat)), smoothstep(.02, .17, heat)), vec3(1.9, .6, .04), smoothstep(.34, .62, heat)), vec3(2.3, 1.75, .92), smoothstep(.68, .98, heat));
     return vec4(tone.mul(body), body.mul(mix(float(.74), float(.62), core)));
   })();
   return m;
@@ -99,37 +99,39 @@ function wispMaterial() {
   return m;
 }
 /** Flames that come and go: rise fast, travel, burn out from the tips down. */
+const byZ = (a, b) => a.z - b.z;
 export class Blaze {
   constructor(scene, max = 150) { this.max = max; this.live = []; this.I = instanced(sheet(), max, 8); this.mesh = new THREE.Mesh(this.I.g, tongueMaterial()); this.mesh.frustumCulled = false; this.mesh.renderOrder = 5; this.mesh.visible = false; scene.add(this.mesh); }
   /** vx, vz: travel, eased out over drag; swirl turns the path round (cx, cz). */
   add(x, z, h, r, dur, o = {}) { const f = { x, z, y: 0, h, r, dur, vx: 0, vz: 0, drag: 3, spin: 0, cx: x, cz: z, delay: 0, ...o, t: 0, s: Math.random() }; if (this.live.length < this.max) this.live.push(f); return f; }
   update(dt) {
-    const A = this.I.a; let n = 0; this.live = this.live.filter(f => f.dead ? false : f.delay > 0 ? (f.delay -= dt, true) : (f.t += dt) < f.dur).sort((a, b) => a.z - b.z); // far to near
+    const A = this.I.a; let n = 0; keep(this.live, f => f.dead ? false : f.delay > 0 ? (f.delay -= dt, true) : (f.t += dt) < f.dur).sort(byZ); // far to near
     for (const f of this.live) { if (f.delay > 0) continue; const e = Math.exp(-f.drag * dt); f.x += f.vx * dt; f.z += f.vz * dt; f.vx *= e; f.vz *= e; if (f.spin) { const a = f.spin * dt, c = Math.cos(a), s = Math.sin(a), dx = f.x - f.cx, dz = f.z - f.cz, vx = f.vx; f.x = f.cx + dx * c - dz * s; f.z = f.cz + dx * s + dz * c; f.vx = vx * c - f.vz * s; f.vz = vx * s + f.vz * c; f.spin *= Math.exp(-f.drag * .55 * dt); }
-      const t = f.t / f.dur, up = Math.min(1, f.t / .13), g = (1 - (1 - up) ** 3) * (1 + t * .15), burn = Math.max(0, (t - .3) / .7) ** 1.3; A.set([f.x, f.y, f.z, f.h * g * 1.25, f.r * 1.75 * (.6 + .4 * up), f.s + (f.solid ? 2 : 0), -Math.max(-.6, Math.min(.6, f.vx * .07)), burn], n++ * 8); }
+      const t = f.t / f.dur, up = Math.min(1, f.t / .13), g = (1 - (1 - up) ** 3) * (1 + t * .15), burn = Math.max(0, (t - .3) / .7) ** 1.3; const o = n++ * 8; A[o] = f.x; A[o + 1] = f.y; A[o + 2] = f.z; A[o + 3] = f.h * g * 1.25; A[o + 4] = f.r * 1.75 * (.6 + .4 * up); A[o + 5] = f.s + (f.solid ? 2 : 0); A[o + 6] = -Math.max(-.6, Math.min(.6, f.vx * .07)); A[o + 7] = burn; }
     this.I.g.instanceCount = n; this.mesh.visible = n > 0; if (n) this.I.buf.needsUpdate = true;
   }
 }
 
 /** A ball of fire with volume: it swells in lumps, tears open from the noise and rolls away as smoke.
- *  i0 = centre + radius, i1 = (t 0..1, seed, seconds, 0) */
+ *  i0 = centre + radius, i1 = (t 0..1, seed, seconds, soot: 1 = a billow of black smoke lit from beneath by the fire it left) */
 function burstMaterial() {
   const m = new THREE.MeshBasicNodeMaterial({ ...PREMULT, side: THREE.FrontSide }), a = attribute('i0', 'vec4'), b = attribute('i1', 'vec4'), g = positionGeometry, t = b.x, T = U.time;
   const vol = (p, n) => { const w = n.abs().pow(3), s = w.x.add(w.y).add(w.z); return nz(p.yz).mul(w.x).add(nz(p.zx).mul(w.y)).add(nz(p.xy).mul(w.z)).div(s); }; // the noise seen from three sides: no pole, no seam
-  const lump = vol(g.mul(.3).add(b.y.mul(7)).add(vec3(0, t.mul(-.16), 0)), g).r.sub(.5), size = float(1).sub(t.mul(-6.5).exp()).mul(.95).add(.12);
-  m.positionNode = a.xyz.add(g.mul(a.w).mul(size).mul(lump.mul(1.5).add(1)).mul(vec3(1, .92, 1))).add(vec3(0, t.mul(a.w).mul(.42), 0));
+  const lump = vol(g.mul(.3).add(b.y.mul(7)).add(vec3(0, t.mul(-.16), 0)), g).r.sub(.5), soot = b.w, size = mix(float(1).sub(t.mul(-6.5).exp()).mul(.95).add(.12), t.sqrt().mul(.85).add(.35), soot);
+  m.positionNode = a.xyz.add(g.mul(a.w).mul(size).mul(lump.mul(1.5).add(1)).mul(vec3(1, .92, 1))).add(vec3(t.mul(t).mul(soot).mul(a.w).mul(.5), t.mul(a.w).mul(mix(float(.42), float(2.1), soot)), 0));
   const G = varying(g), D = varying(b);
   m.colorNode = Fn(() => {
     const n = normalize(G), t = D.x, sd = D.y.mul(7), face = dot(n, U.view).clamp(0, 1), roll = vec3(0, t.mul(-.34), t.mul(.1));
     const n1 = vol(n.mul(.34).add(sd).add(roll), n).toVar(), n2 = vol(n.mul(.86).add(n1.rgr.sub(.5).mul(.32)).sub(sd).add(roll.mul(2.2)), n).toVar(), n3 = vol(n.mul(1.9).add(n2.grg.sub(.5).mul(.4)).add(sd.mul(3)).add(roll.mul(3)), n).r.toVar(), v = smoothstep(.27, .73, n1.r.mul(.46).add(n2.g.mul(.34)).add(n3.mul(.2))).sub(smoothstep(.62, .1, face).mul(.34)).toVar();
-    const dis = mix(float(-.3), float(.98), t.pow(.9)), al = smoothstep(dis, dis.add(.18), v).mul(smoothstep(.04, .3, face)), left = v.sub(dis), heat = left.mul(.72).add(face.mul(.22)).sub(t.mul(.3)).add(n2.r.sub(.5).mul(1.1)).add(n3.sub(.5).mul(.8));
+    const dis = mix(float(-.3), float(.98), t.pow(mix(float(.9), float(1.25), D.w))), al = smoothstep(dis, dis.add(.18), v).mul(smoothstep(.04, .3, face)), left = v.sub(dis), heat = left.mul(.72).add(face.mul(.22)).sub(t.mul(.3)).add(n2.r.sub(.5).mul(1.1)).add(n3.sub(.5).mul(.8));
     const tone = mix(mix(mix(vec3(.0137, .003, .0015), vec3(.5, .012, .001), smoothstep(.02, .2, heat)), vec3(1.5, .115, .001), smoothstep(.16, .38, heat)), mix(vec3(1.9, .75, .07), vec3(3, 2.3, 1.25), smoothstep(.86, 1.1, heat)), smoothstep(.56, .84, heat));
-    return vec4(tone.mul(al), al.mul(.96));
+    const under = smoothstep(.35, -.75, n.y.add(n2.g.sub(.5).mul(.7))).mul(t.oneMinus().pow(2.4)), coal = mix(vec3(.007, .005, .007), vec3(.062, .05, .056), smoothstep(.35, .75, n2.g.mul(.6).add(n3.mul(.4))).mul(smoothstep(-.5, .8, n.y))).add(vec3(1.5, .2, .016).mul(under).mul(n1.r.mul(1.2))), veil = al.mul(mix(float(.96), smoothstep(0, .12, t).mul(.82), D.w));
+    return vec4(mix(tone.mul(al), coal.mul(veil), D.w), veil);
   })();
   return m;
 }
 export class Burst {
-  constructor(scene, max = 14) { this.max = max; this.live = []; this.I = instanced(new THREE.IcosahedronGeometry(1, 5), max, 8); this.mesh = new THREE.Mesh(this.I.g, burstMaterial()); this.mesh.frustumCulled = false; this.mesh.renderOrder = 5; this.mesh.visible = false; scene.add(this.mesh); }
-  add(x, y, z, r, dur = .32) { this.live.push({ x, y, z, r, dur, t: 0, s: Math.random() }); if (this.live.length > this.max) this.live.shift(); }
-  update(dt) { let n = 0; this.live = this.live.filter(f => (f.t += dt) < f.dur).sort((a, b) => a.z - b.z); for (const f of this.live) this.I.a.set([f.x, f.y, f.z, f.r, f.t / f.dur, f.s, f.dur, 0], n++ * 8); this.I.g.instanceCount = n; this.mesh.visible = n > 0; if (n) this.I.buf.needsUpdate = true; }
+  constructor(scene, max = 30) { this.max = max; this.live = []; this.I = instanced(new THREE.IcosahedronGeometry(1, 5), max, 8); this.mesh = new THREE.Mesh(this.I.g, burstMaterial()); this.mesh.frustumCulled = false; this.mesh.renderOrder = 5; this.mesh.visible = false; scene.add(this.mesh); }
+  add(x, y, z, r, dur = .32, soot = 0) { this.live.push({ x, y, z, r, dur, soot, t: 0, s: Math.random() }); if (this.live.length > this.max) this.live.shift(); }
+  update(dt) { let n = 0; keep(this.live, f => (f.t += dt) < f.dur).sort(byZ); for (const f of this.live) this.I.a.set([f.x, f.y, f.z, f.r, f.t / f.dur, f.s, f.dur, f.soot], n++ * 8); this.I.g.instanceCount = n; this.mesh.visible = n > 0; if (n) this.I.buf.needsUpdate = true; }
 }

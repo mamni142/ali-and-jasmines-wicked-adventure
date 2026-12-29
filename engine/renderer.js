@@ -5,6 +5,7 @@ import { bloom } from '../vendor/BloomNode.js';
 import { noiseTex, U } from './shaders.js';
 import { AIR, createAir } from './air.js';
 import { clamp, damp, glide, lerp, noise3 } from './util.js';
+import { grade } from './grade.js';
 
 /** A lamp that costs one comparison wherever its light does not reach; within reach the very same falloff as three's own. */
 class ReachingLight extends THREE.PointLightNode {
@@ -93,7 +94,7 @@ export function createPost(renderer, scene, camera) {
   return { pipe, u, scenePass, render: () => { AIR.look(camera); pipe.render(); } };
 }
 
-/** Every buffer follows the screen: window size times pixel ratio (up to 2), always, with no automatic reduction. */
+/** Every buffer follows the screen: window size times the pixel ratio of the chosen grade, with no automatic reduction. */
 export class Resolution {
   constructor(renderer, camera, post) {
     Object.assign(this, { renderer, camera, post }); this.resize(); addEventListener('resize', () => this.resize());
@@ -101,7 +102,7 @@ export class Resolution {
   }
   resize() {
     const w = Math.max(2, innerWidth), h = Math.max(2, innerHeight);
-    this.renderer.setPixelRatio(Math.min(devicePixelRatio, 2)); this.renderer.setSize(w, h); // the scene pass and bloom size themselves from the renderer
+    this.renderer.setPixelRatio(grade.dots(!this.renderer.low)); this.renderer.setSize(w, h); // the scene pass and bloom size themselves from the renderer
     this.camera.aspect = w / h; this.camera.updateProjectionMatrix(); this.post.u.aspect.value = w / h;
   }
 }
@@ -134,13 +135,14 @@ export class CameraRig {
     glide(this, 'out', 'outV', this.locked ? 0 : Math.max(this.want || 0, this.outT > 0 ? .12 : 0), this.want || this.outT > 0 ? 3.4 : 1.9, dt); // steps back briskly, comes home slowly
     this.trauma = Math.max(0, this.trauma - dt * 1.7); this.punch = damp(this.punch, 0, 7, dt);
     const s = this.trauma ** 2, n = i => noise3(this.t * 19, i * 9.7, 3) * s;
-    const d = Math.min(this.dist / this.zoom * (1 + this.out), 41) * clamp(1.5 / this.cam.aspect, 1, 1.7), tx = this.pos.x + this.look.x + n(1) * .7 + (this.sx = damp(this.sx || 0, 0, 9, dt)), tz = (this.vast = d / 22, this.pos.z) + this.look.z + n(2) * .7 + (this.sz = damp(this.sz || 0, 0, 9, dt));
+    const d = Math.min(this.dist / this.zoom * (1 + this.out), 41) * (1 + .62 * (this.scout || 0)) * clamp(1.5 / this.cam.aspect, 1, 1.7), tx = this.pos.x + this.look.x + n(1) * .7 + (this.sx = damp(this.sx || 0, 0, 9, dt)), tz = (this.vast = d / 22, this.pos.z) + this.look.z + n(2) * .7 + (this.sz = damp(this.sz || 0, 0, 9, dt));
     this.cam.position.set(tx, Math.sin(this.pitch) * d + this.lift + n(3) * .4 - (this.sag = damp(this.sag || 0, 0, 11, dt)), tz + Math.cos(this.pitch) * d);
     this.cam.rotation.set(-this.pitch, 0, n(4) * .035);
     this.holdT = Math.max(0, (this.holdT || 0) - dt); this.tight = damp(this.tight || 0, this.holdT > 0 ? 1.5 : 0, this.holdT > 0 ? 16 : 9, dt); this.wideT = Math.max(0, (this.wideT || 0) - dt); { const go = this.wideT > 0, k = go ? 900 : 170, c = go ? 48 : 19; this.wide ??= 0; this.wideV ??= 0; for (let i = 0; i < 3; i++) { const h = Math.min(dt, .05) / 3; this.wideV += ((go ? this.wideTo : 0) - this.wide) * k * h - this.wideV * c * h; this.wide += this.wideV * h; } } const fov = 28 + this.punch - this.tight + this.wide;
     if (Math.abs(fov - this.cam.fov) > .001) { this.cam.fov = fov; this.cam.updateProjectionMatrix(); }
     const S = this.show; if (S && S.k > .0005) { // title shot; k eases to 0 so the camera swoops up into the fight
       const m = SM.lookAt(S.pos, S.look, UP); SQ.setFromRotationMatrix(m); this.cam.position.lerp(S.pos, S.k); this.cam.quaternion.slerp(SQ, S.k); U.view.value.lerp(SV.set(0, 0, 1).applyQuaternion(SQ), Math.min(1, S.k * 1.2)).normalize(); /* cards face the lens that is really there */ this.cam.fov = lerp(fov, S.fov, S.k); this.cam.near = S.near || 4; this.cam.updateProjectionMatrix(); this.was = true; } else if (this.was) { this.was = false; this.cam.fov = fov; this.cam.near = 4; this.cam.updateProjectionMatrix(); }
+    { const S = this.gaze; if (S && S.k > .0005) { SQ.setFromRotationMatrix(SM.lookAt(S.pos, S.look, UP)); this.cam.position.lerp(S.pos, S.k); this.cam.quaternion.slerp(SQ, S.k); this.cam.fov = lerp(fov, S.fov, S.k); this.cam.near = lerp(4, .5, S.k); this.cam.updateProjectionMatrix(); this.gazed = true; } else if (this.gazed) { this.gazed = false; this.cam.fov = fov; this.cam.near = 4; this.cam.updateProjectionMatrix(); } }
     this.cam.updateMatrixWorld();
   }
 }

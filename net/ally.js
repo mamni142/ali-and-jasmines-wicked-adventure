@@ -1,0 +1,39 @@
+// Company for one who walks alone: the other mage, led by the game itself. They keep a few steps off, pick another element than yours so the two of you set things off together, and never let go of your side.
+import { FL } from './buddy.js';
+import { now } from './link.js';
+import { CLASSES } from '../combat/classes.js';
+import { clamp, damp } from '../engine/util.js';
+const KEY = 'wickwood-ally', PARTNER = [2, 0, 1, 0, 2, 1], CORE = ['nova', 'ring', 'rime', 'stones'], SHARE = .42, NAMES = ['Ali', 'Jasmine'], HAIL = ['Right behind you.', 'Lead on. I brought a sandwich.', 'Two are harder to surprise.'], LAST = ['That was the last of them.', 'Did you see that one fly?', 'Everyone still has both boots? Good.', 'I had it all under control. Mostly.'];
+export class Ally {
+  constructor(g) { this.g = g; this.want = false; try { this.want = localStorage.getItem(KEY) === '1'; } catch { } this.on = false; this.x = this.z = this.fy = this.vx = this.vz = 0; this.f = new Float32Array(16); this.cd = { p: 0, s: 2, a: 5, q: 20, d: 0 }; this.c = 0; this.side = 1; this.stuck = 0; }
+  get name() { return NAMES[this.hero]; }
+  toggle(on = !this.want) { this.want = on; try { localStorage.setItem(KEY, on ? 1 : 0); } catch { } if (!on) this.leave(); this.g.social?.stale(); this.g.quest?.tier(); }
+  come() {
+    const g = this.g, c = g.coop, P = g.me; c.build(); this.b = c.buddy; this.hero = g.jas && P.hero < 2 ? 0 : 1; this.el = PARTNER[P.el]; const cloth = { cloth: [0x9c2f1c, 0x3454b8, 0x2f8ca4, 0x6a3aa0][this.el], trim: 0xd9a34a, tier: 2 }; this.b.clear(); this.b.dress({ staff: { ...cloth, el: ['fire', 'lightning', 'frost', 'arcane'][this.el] }, hat: cloth, cloak: cloth, boots: cloth }, {}); this.b.el = this.el; this.b.setHero(this.hero); this.on = true; this.b.g.spells.ally = this;
+    this.beside(); this.say(HAIL); g.sound.play('relic'); this.busy = 0;
+  }
+  leave() { if (!this.on) return; this.on = false; this.b.g.spells.ally = null; this.b.clear(); }
+  say(L, k = 1) { if (Math.random() > k) return; const g = this.g; g.hud.callout(this.x, 2.7, this.z, L[Math.random() * L.length | 0], CLASSES[this.el].css); }
+  /** What a spell of theirs does to a foe: a fair share of what yours would, and none of your own luck. */
+  hit(e, d, el, o) { const g = this.g; if (!this.on || g.demo?.on) return; g.spells.mate = true; try { g.spells.hit(e, d * (g.stats.might || 1) * SHARE, el, { ...o, pure: true, ult: true, combo: undefined }); } finally { g.spells.mate = false; } }
+  beside() { const g = this.g, P = g.me, W = g.world; let best = null, m = 9; for (let i = 0; i < 8; i++) { const a = Math.atan2(P.vz || 1, P.vx) + Math.PI + (i % 2 ? 1 : -1) * i * .4, q = { x: P.x + Math.cos(a) * 2, z: P.z + Math.sin(a) * 2, fy: P.fy || 0, r: .4 }, X = q.x, Z = q.z; W.resolve(q, .4); const d = Math.hypot(q.x - X, q.z - Z) + Math.abs(W.floor(q.x, q.z, q) - W.floor(P.x, P.z, P)) * 3; if (d < m) { m = d; best = q; } } best ||= P; this.x = best.x; this.z = best.z; this.fy = P.fy || 0; this.vx = this.vz = 0; this.stuck = 0; }
+  act(o) { o.at = now(); o.el = this.el; this.b.hear(o); }
+  foe() {
+    const g = this.g, P = g.me; let best = null, m = 1e9; for (const e of g.enemies.list) { if (e.dead || !e.solid || e.state === 'spawn' || Math.abs((e.fy || 0) - this.fy) > 1.6) continue; const dp = Math.hypot(e.x - P.x, e.z - P.z), d = Math.hypot(e.x - this.x, e.z - this.z); if (dp > 13 || d > 13 || !(e.awake ?? true)) continue; const w = d + dp * .5 - (e === this.t ? 3 : 0) - (e.boss ? 2 : 0); if (w < m) { m = w; best = e; } } return best;
+  }
+  update(dt) {
+    const g = this.g, P = g.me, ok = this.want && !g.coop.on && g.state === 'play' && g.warm?.done && !g.demo?.on; if (!this.on) { if (ok && P.born > 1 && !P.dead) this.come(); return; } if (!this.want || g.coop.on || g.state === 'title') { this.leave(); return; } if (PARTNER[P.el] === undefined) return;
+    const W = g.world, cd = this.cd, T = this.t = P.dead ? null : this.foe(); for (const k in cd) cd[k] -= dt; let gx, gz, run = 1; const dx = P.x - this.x, dz = P.z - this.z, far = Math.hypot(dx, dz);
+    if (far > 21 || Math.abs((P.fy || 0) - this.fy) > 2.4 && far > 3 || this.stuck > 2.2) { this.act({ t: 'tp' }); this.beside(); this.act({ t: 'ta' }); }
+    if (T) {
+      if (!this.busy) this.busy = 1; const ex = this.x - T.x, ez = this.z - T.z, d = Math.hypot(ex, ez) || 1, r = (T.r || .5) + 5.6; if ((this.turn = (this.turn || 0) - dt) < 0) { this.turn = 1.4 + Math.random() * 2; if (Math.random() < .5) this.side = -this.side; } const a = Math.atan2(ez, ex) + this.side * .42; gx = T.x + Math.cos(a) * r; gz = T.z + Math.sin(a) * r; if (Math.hypot(gx - P.x, gz - P.z) > 10) { gx = (gx + P.x) / 2; gz = (gz + P.z) / 2; }
+      this.aim = Math.atan2(T.z - this.z, T.x - this.x); if (d < (T.r || .5) + 2.1 && cd.d < 0) { cd.d = 3.4; const q = Math.atan2(ez, ex) + this.side * .5; this.dash = .2; this.da = q; this.act({ t: 'd', a: q }); }
+      const free = !(this.lock > 0) && !(this.dash > 0); if (free && d < 12) { const a5 = this.aim, crowd = g.enemies.list.reduce((n, e) => n + (!e.dead && e.solid && Math.hypot(e.x - this.x, e.z - this.z) < 4.6), 0); if (cd.q < 0 && (T.boss || crowd > 3 || T.elite)) { cd.q = 42; this.lock = 1; this.act({ t: 'c', m: 'q', k: 3, d: .85, a: a5 }); } else if (cd.a < 0 && crowd > 1) { cd.a = 11; this.lock = .5; this.act({ t: 'a', id: CORE[this.el], a: a5 }); } else if (cd.s < 0) { cd.s = 5.5 + Math.random() * 2; this.lock = .6; this.act({ t: 'c', m: 's', k: 2, d: .5, a: a5 }); } else if (cd.p < 0) { const c = this.c; cd.p = [.5, .5, .85][c]; this.lock = .28; this.act({ t: 'c', m: 'p', k: c === 2 ? 1 : c === 1 ? 4 : 0, c, d: [.3, .3, .42][c], a: a5 }); this.c = (c + 1) % 3; } }
+    } else { if (this.busy && far < 12) { this.busy = 0; g.after(.7, () => this.on && this.say(LAST, .4)); } const v = Math.hypot(P.vx, P.vz), b = v > 1 ? Math.atan2(P.vz, P.vx) + Math.PI + .5 * this.side : Math.atan2(-dz, -dx); if (far > 3.3 || v > 1) { gx = P.x + Math.cos(b) * 2.3; gz = P.z + Math.sin(b) * 2.3; run = clamp(far / 4, .55, 1.35); } if (v > .5 || far > 3.3) this.aim = Math.atan2(this.vz, this.vx); else if (Math.random() < dt * .2) this.aim = Math.atan2(dz, dx); }
+    this.lock -= dt; let wx = 0, wz = 0; if (gx !== undefined) { const ax = gx - this.x, az = gz - this.z, l = Math.hypot(ax, az); if (l > .35) { const s = Math.min(1, l) * 5.6 * run * (this.lock > 0 ? .55 : 1); wx = ax / l * s; wz = az / l * s; } } if (this.dash > 0) { this.dash -= dt; wx = Math.cos(this.da) * 17; wz = Math.sin(this.da) * 17; this.vx = wx; this.vz = wz; } this.vx = damp(this.vx, wx, 10, dt); this.vz = damp(this.vz, wz, 10, dt);
+    const ox = this.x, oz = this.z; this.x += this.vx * dt; this.z += this.vz * dt; this.r = .4; W.resolve(this, .4); for (const e of [P]) { const x = this.x - e.x, z = this.z - e.z, l = Math.hypot(x, z); if (l < .85 && l > .01) { this.x = e.x + x / l * .85; this.z = e.z + z / l * .85; } } const f = W.floor(this.x, this.z, this); if (Number.isFinite(f)) { if (f - this.fy > .75) { this.x = ox; this.z = oz; } else this.fy = f; }
+    const went = Math.hypot(this.x - ox, this.z - oz) / Math.max(dt, .001), meant = Math.hypot(wx, wz); this.stuck = meant > 1.5 && went < meant * .22 && far > 4 ? this.stuck + dt : Math.max(0, this.stuck - dt * 2);
+    this.push = (this.push || 0) - dt; if (this.push <= 0) { this.push = .031; const q = this.f, d = T ? Math.hypot(T.x - this.x, T.z - this.z) : 4; q[0] = 1; q[1] = now(); q[2] = this.x; q[3] = this.z; q[4] = this.fy; q[5] = this.vx; q[6] = this.vz; q[7] = this.x + Math.cos(this.aim || 0) * d; q[8] = this.z + Math.sin(this.aim || 0) * d; q[9] = q[10] = 100; q[11] = 0; q[12] = this.el; q[13] = FL.here | (this.hero ? FL.jas : 0) | (T ? FL.aims : 0) | (this.dash > 0 ? FL.dash : 0); q[14] = q[15] = 0; this.b.track.push(q); }
+    this.b.step(dt);
+  }
+}

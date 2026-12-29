@@ -25,7 +25,7 @@ export class Gifts {
   /** The element has changed from `was`. */
   turned(was) {
     const g = this.g, p = this.pass, P = g.player; if (p.vane && g.t > this.vaneT) { this.old = was; this.oldT = g.t + 4; }
-    if (g.stats.moon && g.t > this.moonT && P.sig.some(s => s > .05)) { this.moonT = g.t + T.moon.cd; for (let i = 0; i < 4; i++) if (P.sig[i] > .05) P.sig[i] = Math.max(.02, P.sig[i] - T.moon.s); g.sound.play('mote'); g.fx.sprite(S.STAR, P.x, 1.9, P.z, .8, .35, 0xcfc4ff, { i: .8 }); g.fx.embers(P.x, .3, P.z, 10, 0xcfc4ff, { speed: 1.6, up: 4, g: 2, life: .8, size: .028 }); }
+    if (g.stats.moon && g.t > this.moonT && P.sig.some(s => s > .05)) { this.moonT = g.t + T.moon.cd; for (let i = 0; i < 6; i++) if (P.sig[i] > .05) P.sig[i] = Math.max(.02, P.sig[i] - T.moon.s); g.sound.play('mote'); g.fx.sprite(S.STAR, P.x, 1.9, P.z, .8, .35, 0xcfc4ff, { i: .8 }); g.fx.embers(P.x, .3, P.z, 10, 0xcfc4ff, { speed: 1.6, up: 4, g: 2, life: .8, size: .028 }); }
   }
   /** A primary spell leaves: the wind that has just turned brings the other one with it. */
   prim(x, z, dx, dz) { const g = this.g, el = this.old; if (!el || g.t > this.oldT) { this.old = null; return; } this.old = null; this.vaneT = g.t + T.vane.cd; g.after(.09, () => { if (g.player.dead || el === ELEMENTS[g.player.el].id) return; g.fx.decal(G.SIGIL, x, z, 1.1, .5, EL[el].c); g.spells.primary(el, 2, x, z, dx, dz); }); }
@@ -57,7 +57,9 @@ export class Gifts {
   pounce() { const g = this.g, P = g.player, d = P.duskT ?? -99; if (d < this.wolfT || g.t < this.wolfT + T.wolf.cd || g.t - d > T.wolf.last) return false; this.wolfT = g.t; g.fx.sprite(S.STAR, P.x, 1.3, P.z, .9, .22, 0xdfe6ff, { i: .8 }); return true; }
   /** One more candle, a second after the last at the soonest. */
   light() { const g = this.g; if (!this.pass.candles || this.lit >= T.candles.n || g.t < this.litT) return; this.litT = g.t + T.candles.gap; this.wicks[this.lit].k = 0; if (++this.lit === T.candles.n) { g.sound.play('ready'); g.flash(EL.fire.c, .05); } else g.sound.play('mote', .05); }
-  onKill() { this.light(); if (this.owed > 0) { this.owed = 0; const P = this.g.player; this.g.fx.embers(P.x, .2, P.z, 14, 0xbfeee2, { speed: 1.4, up: 5, g: 4, life: .8, size: .03 }); } }
+  /** The last spark goes on: three foes near the fallen one. */
+  spark(e, el) { const g = this.g; if (!this.pass.skychain || el !== 'lightning') return; const quick = g.t < (this.sparkT || 0); this.sparkT = g.t + 4; if (!quick) { g.gear.apply(); const wait = () => g.after(Math.max(.1, this.sparkT - g.t), () => g.t < this.sparkT - .02 ? wait() : g.gear.apply()); wait(); } if (g.t < (this.arcT || 0)) return; this.arcT = g.t + .25; const L = []; g.spells.near(e.x, e.z, 6.5, o => { if (o !== e && !o.dead) L.push(o); }); L.sort((a, b) => Math.hypot(a.x - e.x, a.z - e.z) - Math.hypot(b.x - e.x, b.z - e.z)); for (const o of L.slice(0, 3)) { g.fx.bolts.add({ x: e.x, y: 1.1, z: e.z }, { x: o.x, y: o.h * .5, z: o.z }, { w: .2, dur: .3, fork: 1 }); g.after(.08, () => { if (!o.dead) g.spells.hit(o, 26, 'lightning', { raw: true, how: 'beam', kb: 3, dx: o.x - e.x, dz: o.z - e.z, stagger: 1.5 }); }); } }
+  onKill(e, el) { if (this.pass.gravemaw) { const g = this.g; this.graves = g.t < (this.graveT || 0) ? Math.min(5, this.graves + 1) : 1; this.graveT = g.t + 6; } this.spark(e, el); this.light(); if (this.owed > 0) { this.owed = 0; const P = this.g.player; this.g.fx.embers(P.x, .2, P.z, 14, 0xbfeee2, { speed: 1.4, up: 5, g: 4, life: .8, size: .03 }); } }
 
   update(dt) {
     const g = this.g, P = g.player, p = this.pass, fx = g.fx, s = g.spells, on = g.state === 'play' && !P.dead; this.dt = dt; if (!on || dt <= 0) return;

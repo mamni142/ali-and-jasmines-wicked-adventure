@@ -22305,7 +22305,7 @@ class CompileScheduler {
 	 */
 	needsYield() {
 
-		return performance.now() - this.lastYieldTime >= _compileYieldInterval;
+		return performance.now() - this.lastYieldTime >= ( globalThis.compileSlice || _compileYieldInterval ); // the game sets how long a bite may be (engine/warm.js)
 
 	}
 
@@ -39175,9 +39175,103 @@ function submit( device, command ) {
 
 	_commandList[ 0 ] = command;
 
+	if ( device._uniformPool !== undefined ) device._uniformPool.flush(); // [game] all small uniform writes go in one go, right before the work that reads them
+
 	device.queue.submit( _commandList );
 
 	_commandList[ 0 ] = null;
+
+}
+
+/**
+ * [game] Thousands of small uniform buffers share a few large ones. Every buffer of its own takes at least 64 kB
+ * of the card's memory and a message of its own for every change; here a change is noted in a copy in main memory,
+ * and what changed is sent together when the next command buffer goes off. The order is the same as with
+ * `writeBuffer()`: the last value before a submit is the one the submit sees.
+ */
+class UniformPool {
+
+	constructor( device ) {
+
+		this.device = device;
+		this.slabs = [];
+		this.free = new Map();
+		this.dirty = [];
+
+	}
+
+	take( byteLength ) {
+
+		const blocks = Math.ceil( byteLength / 256 ), old = this.free.get( blocks );
+		if ( old !== undefined && old.length > 0 ) return old.pop();
+
+		let slab = this.slabs[ this.slabs.length - 1 ];
+
+		if ( slab === undefined || slab.used + blocks > 256 ) {
+
+			slab = { buffer: this.device.createBuffer( { label: 'uniformPool' + this.slabs.length, size: 65536, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST } ), bytes: new Uint8Array( 65536 ), marks: new Uint8Array( 257 ), used: 0, lo: 256, hi: 0 };
+			this.slabs.push( slab );
+
+		}
+
+		const at = slab.used;
+		slab.used += blocks;
+
+		return { slab, at, blocks };
+
+	}
+
+	give( place ) {
+
+		const list = this.free.get( place.blocks );
+		if ( list === undefined ) this.free.set( place.blocks, [ place ] ); else list.push( place );
+
+	}
+
+	write( place, array ) {
+
+		const { slab, at, blocks } = place;
+
+		slab.bytes.set( array.BYTES_PER_ELEMENT === 1 ? array : ArrayBuffer.isView( array ) ? new Uint8Array( array.buffer, array.byteOffset, array.byteLength ) : new Uint8Array( array ), at * 256 );
+		for ( let i = at; i < at + blocks; i ++ ) slab.marks[ i ] = 1;
+		if ( slab.lo > slab.hi ) this.dirty.push( slab );
+		if ( at < slab.lo ) slab.lo = at;
+		if ( at + blocks > slab.hi ) slab.hi = at + blocks;
+
+	}
+
+	flush() {
+
+		for ( const slab of this.dirty ) {
+
+			const { marks, hi } = slab;
+			let from = slab.lo, to = from;
+
+			for ( let i = from; i < hi; i ++ ) {
+
+				if ( marks[ i ] === 0 ) continue;
+				marks[ i ] = 0;
+
+				if ( i - to > 12 ) { // a wide gap: two messages are cheaper than carrying it along
+
+					this.device.queue.writeBuffer( slab.buffer, from * 256, slab.bytes, from * 256, ( to - from ) * 256 );
+					from = i;
+
+				}
+
+				to = i + 1;
+
+			}
+
+			this.device.queue.writeBuffer( slab.buffer, from * 256, slab.bytes, from * 256, ( to - from ) * 256 );
+			slab.lo = 256;
+			slab.hi = 0;
+
+		}
+
+		this.dirty.length = 0;
+
+	}
 
 }
 
@@ -46488,7 +46582,9 @@ class WebGPUBindingUtils {
 		const device = backend.device;
 
 		const array = binding.buffer; // cpu
-		const buffer = backend.get( binding ).buffer; // gpu
+		const { buffer, place } = backend.get( binding ); // gpu
+
+		if ( place !== undefined ) return device._uniformPool.write( place, array ); // [game]
 
 		const updateRanges = binding.updateRanges;
 
@@ -46607,7 +46703,7 @@ class WebGPUBindingUtils {
 
 				const bindingData = backend.get( binding );
 
-				_bindGroupDescriptor.entries.push( { binding: bindingPoint, resource: { buffer: bindingData.buffer } } );
+				_bindGroupDescriptor.entries.push( { binding: bindingPoint, resource: bindingData.place !== undefined ? { buffer: bindingData.buffer, offset: bindingData.place.at * 256, size: binding.byteLength } : { buffer: bindingData.buffer } } );
 
 			} else if ( binding.isStorageBuffer ) {
 
@@ -51381,6 +51477,15 @@ class WebGPUBackend extends Backend {
 
 			const byteLength = uniformBuffer.byteLength;
 
+			if ( byteLength <= 16384 ) { // [game] small ones share, see UniformPool
+
+				const pool = this.device._uniformPool || ( this.device._uniformPool = new UniformPool( this.device ) );
+				const place = uniformBufferData.place = pool.take( byteLength );
+				uniformBufferData.buffer = place.slab.buffer;
+				return;
+
+			}
+
 			const usage = GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST;
 
 			const visibilities = [];
@@ -51428,7 +51533,8 @@ class WebGPUBackend extends Backend {
 
 		const uniformBufferData = this.get( uniformBuffer );
 
-		uniformBufferData.buffer.destroy();
+		if ( uniformBufferData.place !== undefined ) this.device._uniformPool.give( uniformBufferData.place );
+		else uniformBufferData.buffer.destroy();
 
 		this.delete( uniformBuffer );
 

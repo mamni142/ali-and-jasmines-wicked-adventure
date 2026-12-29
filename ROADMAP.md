@@ -18,6 +18,16 @@ Standing rule from the user: never lower the graphics, break or remove anything 
 - An open house is drawn twice: its shape first, then its stone only where it shows (`twice` in `world/props.js`), and only the storey one stands on (`storeys`).
 - Never repeat a small ground tile unbroken: two scales and offsets (`world/terrain.js`, `engine/shaders.js`).
 
+**Classes, campaign, dungeons and friends** (done):
+- Classes `combat/classes.js`; Warrior and Paladin `characters/knights.js`, `combat/blades.js`. One element per hero; keys Q, E, R, F.
+- Balance `combat/math.js`: `HEFT` (weight of a class), `STAND` (life of a boss). A boss lasts about 50-100 s.
+- Campaign `combat/campaign.js`; loot `combat/catalogue.js`, `affixes.js`; bank `combat/bank.js`; saving `engine/keep.js`; online `net/`.
+- Dungeons and heights are realms far to the east (`world/instance.js`). Mount Frostspire is `world/frostspire.js`.
+- Icons and panels are forged in 3D: `ui/emblems.js`, `ui/tokens.js`, `ui/forged.css`.
+- `engine/pace.js` never lets more than two pictures wait for the graphics card. Without it they pile up and the game stands still for a third of a second about once a second. Keep it.
+- Everything that can be hit must know its height (`fy`), or it cannot be hit on the mountain.
+- 60 fps is still not reached on Intel graphics: about 29-36 at 1600x900, evenly paced.
+
 ## After 1-4: the five-team pass (order: teams 1 and 2, then 3, 4, 5)
 - **Team 1, story**: "The Shattered Astral Seal". From the Haven through four biomes to restore four Elemental Beacons, beat the corrupted bosses, then the Astral Architect. Dialogue cards with portraits, choices and lore; quest log `[J]`/`[L]`; objective tracker; golden compass guidance on the minimap.
 - **Team 2, gear**: equipping changes the real 3D staff, crystal, runes, hat/hood, cloak/robe, mantle in the world and on the paper doll. Staffs: Phoenix Ash (floating ember core), Stormcaller Spire (crackling arcs), Glacial Scepter (orbiting shards), Astral Crescent (levitating void ring). Layered item icons. Set tooltips green/grey. Sets, 2-piece / 4-piece:

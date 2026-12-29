@@ -1,4 +1,5 @@
-// The six spells that talents teach, cast with R and F, and the ice shell round the hero.
+// The spells on Q, E and R, and the shell round the hero. The newer half of them lives in schools.js.
+import { vitalAt } from './math.js';
 import * as THREE from 'three/webgpu';
 import { uniform } from 'three/tsl';
 import { G, S } from '../engine/vfx.js';
@@ -8,28 +9,34 @@ import { RuneFan, domeGeometry, domeMaterial, plateGeometry } from '../engine/ic
 import { instanced } from '../engine/vfx.js';
 import { lanceMaterial } from '../engine/shaders.js';
 import { EL } from './spells.js';
-import { BY } from './talents.js';
+import { BOOK, onKey } from './classes.js';
+import { SCHOOLS } from './schools.js';
+import { DEEDS } from './blades.js';
 import { rand, clamp, damp, TAU } from '../engine/util.js';
 
-/** Which gesture in casting.js carries each spell. */
-const KIND = { meteor: 5, surge: 6, lances: 7, aegis: 8, twin: 9 }, HOLD = { meteor: .72, surge: .3, lances: .62, aegis: .42, twin: .5 }, GOLD = 0xffcf6a, io = t => t * t * (3 - 2 * t), smooth = io;
+const GOLD = 0xffcf6a, io = t => t * t * (3 - 2 * t), smooth = io;
 export class Arts {
   constructor(g) {
-    this.g = g; this.cd = {}; this.a = 0; this.u = { k: uniform(0), hit: uniform(0), wear: uniform(0), out: uniform(0), pos: uniform(new THREE.Vector3()) };
+    this.g = g; this.cd = {}; this.a = 0; this.u = { k: uniform(0), hit: uniform(0), wear: uniform(0), out: uniform(0), pos: uniform(new THREE.Vector3()), hue: uniform(new THREE.Vector4(1, 1, 1, 0)) };
     const add = (geo, mat, o) => { const m = new THREE.Mesh(geo, mat); m.frustumCulled = false; m.renderOrder = o; m.visible = false; g.scene.add(m); return m; };
     this.shell = add(domeGeometry(), domeMaterial(this.u), 5); this.plate = instanced(plateGeometry(), 4, 8); this.plates = add(this.plate.g, lanceMaterial(), 0); this.pk = 0; this.fan = new RuneFan(g.scene); this.meshes = [this.shell, this.plates, this.fan.mesh];
   }
   /** Steps every frame for `dur` seconds, with the time gone as 0..1. */
   run(dur, step, end) { this.g.spells.zones.push({ dur, t: 0, step(dt) { step(Math.min(1, this.t / dur), dt, this.t); }, end }); }
-  full(id) { const s = this.g.stats; return BY[id].cd * (s.artCd || 1); }
-  get(i) { return this.g.talents.quick[i]; }
-  reset() { this.cd = {}; const P = this.g.player; P.shield = 0; this.aegisOn = false; this.left = 0; this.u.k.value = this.u.out.value = this.pk = 0; this.fan.k = this.fan.on = 0; for (const m of this.meshes) m.visible = false; }
+  full(id) { const s = this.g.stats; return BOOK[id].cd * (s.artCd || 1) * this.g.hoard.swift(id); }
+  /** 0 is Q, the heart of the school; 1 and 2 are E and R. */
+  get(i) { const t = this.g.talents; return onKey(t.c, t.quick, i); }
+  on(id) { return this.get(0) === id || this.g.talents.quick.includes(id); }
+  reset() { this.cd = {}; const P = this.g.player; P.shield = 0; this.aegisOn = false; this.left = 0; this.u.k.value = this.u.out.value = this.pk = 0; this.fan.k = this.fan.on = 0; this.bub = null; this.eyeT = 0; for (const m of this.meshes) m.visible = false; }
   sooner(s) { for (const k in this.cd) if (this.cd[k] > .02) this.cd[k] = Math.max(.01, this.cd[k] - s); }
-  /** R or F was pressed and the hero is free to cast. */
+  /** Q, E or R was pressed and the hero is free to cast. */
   use(i, aa) {
-    const g = this.g, P = g.player, id = this.get(i); if (!id) { g.sound.play('deny'); g.hud.toast('No spell here yet. Press K to open your talents'); return; } if (this.cd[id] > 0) { g.sound.play('deny', .2); g.hud.deny('a' + i); return; }
-    const t = BY[id]; this.cd[id] = this.full(id); if (id === 'blink') return this.blink(aa); const kind = KIND[id], wind = REL[kind] / (g.stats.cast || 1); P.artC = EL[t.el].c; P.cast(kind, HOLD[id], aa); P.artC = null; if (id === 'meteor') P.inv = Math.max(P.inv, .5);
-    const L = this['pre_' + id](wind, aa); P.later(wind, (dx, dz) => this[id](P.x, P.z, dx, dz, ...P.reach(9), L));
+    const g = this.g, P = g.player, id = this.get(i); if (!id) { g.sound.play('deny'); g.hud.toast('No spell here yet. Press K to open your talents'); return; } if (id === 'bubble' && this.bub) { g.coop?.act({ t: 'a', id: 'pop', el: P.el, a: aa }); return this.bub.pop(); } if (this.cd[id] > 0) { g.sound.play('deny', .2); g.hud.deny('a' + i); return; }
+    this.cd[id] = this.full(id); g.coop?.act({ t: 'a', id, el: P.el, a: aa }); this.go(id, aa); if (!i) g.gear.gifts.turned(['fire', 'lightning', 'frost', 'arcane'][P.el > 3 ? Math.random() * 4 | 0 : (P.el + 1 + (Math.random() * 3 | 0)) % 4]);
+  }
+  go(id, aa) {
+    this.g.src = id; const g = this.g, P = g.player, t = BOOK[id]; if (id === 'blink' || id === 'rush') return this[id](aa); if (id === 'shoulder' || id === 'ram' || id === 'cross' || id === 'whirl') { P.cast(t.kind, t.hold, aa); const c = Math.cos(aa), d = Math.sin(aa); if (id === 'cross') return this.cross(P.x, P.z, c, d); return P.later(id === 'whirl' ? .14 : .07, (dx, dz) => this[id](P.x, P.z, dx, dz)); } const kind = t.kind, wind = REL[kind] / (g.stats.cast || 1); P.artC = EL[t.el].c; P.cast(kind, t.hold, aa); if (kind === 2 && (t.el === 'fire' || t.el === 'frost')) P.windT = wind; P.artC = null; if (id === 'meteor') P.inv = Math.max(P.inv, .5);
+    const L = this['pre_' + id]?.(wind, aa); P.later(wind, (dx, dz) => this[id](P.x, P.z, dx, dz, ...P.reach(9), L));
   }
 
   /* ---------- Destruction ---------- */
@@ -60,7 +67,7 @@ export class Arts {
       const seen = new Set(), K = [1, .75, .75][w]; let t = s.lock(P.x, P.z, a0) || s.nearest(P.x, P.z, 9.5), p = { x: P.tip.x, y: P.tip.y, z: P.tip.z };
       if (!t) { const q = { x: tx + Math.cos(w * 2.1) * .9, y: .1, z: tz + Math.sin(w * 2.1) * .9 }; arc(p, q, K); s.impactStar(q.x, q.z, 1); g.sound.play('snap', .02, w * 2); return s.blast(q.x, q.z, 1.7, 24, 'lightning', { boomless: true }); }
       const last = () => { s.blast(p.x, p.z, 1.9, 18, 'lightning', { boomless: true }); s.impactStar(p.x, p.z, 1.1); g.rig.shake(.22); g.sound.play('thunder', .1); };
-      const leap = i => { const q = { x: t.x, y: t.h * .5, z: t.z }; seen.add(t); arc(p, q, K); s.zap(q.x, q.y, q.z, c, K * .95 ** i, Math.atan2(q.z - p.z, q.x - p.x)); g.sound.play('snap', .02, i); s.hit(t, 19 * .95 ** i, 'lightning', { kb: 3, dx: q.x - p.x, dz: q.z - p.z, big: !i }); t.st.jolt = .38; t.flash = 1.25; p = q; t = i < N ? s.nearest(p.x, p.z, 6, seen) : null; if (t) g.after(.05, () => { if (!t.dead) leap(i + 1); else last(); }); else last(); }; leap(0);
+      const leap = i => { const q = { x: t.x, y: t.h * .5, z: t.z }; seen.add(t); arc(p, q, K); s.zap(q.x, q.y, q.z, c, K * .95 ** i, Math.atan2(q.z - p.z, q.x - p.x)); g.sound.play('snap', .02, i); s.hit(t, 19 * (g.stats.mod?.endless ? .99 : .92) ** i, 'lightning', { how: 'chain', kb: 3, dx: q.x - p.x, dz: q.z - p.z, big: !i }); if (i === N && g.stats.mod?.breaker) this.breaker(t); s.onward(t, seen, 6); t.st.jolt = .38; t.flash = 1.25; p = q; t = i < N ? s.nearest(p.x, p.z, 6, seen) : null; if (t) g.after(.05, () => { if (!t.dead) leap(i + 1); else last(); }); else last(); }; leap(0);
     });
   }
 
@@ -76,10 +83,10 @@ export class Arts {
       if (P.dead) for (const l of L.list) l.q.dead = true;
     }, () => { for (const l of L.list) l.q.dead = true; }); return L;
   }
-  lances(x, z, dx, dz, tx, tz, L) { const g = this.g; L.go = g.t; g.rig.kick(2.6); g.rig.push(dx * .2, dz * .2); g.sound.play('frost'); }
+  lances(x, z, dx, dz, tx, tz, L) { const g = this.g; L.go = g.t; g.rig.kick(2.6); g.rig.push(dx * .2, dz * .2); g.sound.play('lance'); }
   throw(l) {
     const g = this.g, fx = g.fx, c = Math.cos(l.a), d = Math.sin(l.a), q = l.q; this.vol = (this.vol || 0) + 1; const p = g.spells.shoot({ el: 'frost', type: S.GLOW, lance: 1.05, dmg: 12, size: .5, w: .5, i: .16, sp: 29, life: .6, pierce: 2, rw: .36, x: q.x, y: Math.min(1.5, q.y), z: q.z, dx: c, dz: d, kb: 4, freeze: g.stats.everwinter ? 1.1 : 0 }); if (p.ice) p.ice.s = .95;
-    fx.embers(q.x, q.y, q.z, 5, 0xdaf8ff, { dir: l.a, cone: .5, speed: 7, up: 1.5, size: .024, life: .4 }); if (this.vol % 2) { g.sound.play('frost', .05); g.rig.shake(.05); } let was = 0;
+    fx.embers(q.x, q.y, q.z, 5, 0xdaf8ff, { dir: l.a, cone: .5, speed: 7, up: 1.5, size: .024, life: .4 }); if (this.vol % 2) { g.sound.play('lance', .05); g.rig.shake(.05); } let was = 0;
     this.run(.75, (k, dt) => { if (p.dead) { if (!was++) g.sound.play('splinter', .045); return; } if (p.y > .95) p.y = damp(p.y, .95, 6, dt); if (Math.random() < dt * 55) fx.embers(p.x - c * .3 + rand(-.12, .12), p.y + rand(-.12, .12), p.z - d * .3 + rand(-.12, .12), 1, Math.random() < .4 ? 0xffffff : 0xa8ecff, { speed: .5, up: .5, g: 2.2, life: .9, size: .024, i: 3.2, e: .2 }); });
   }
   pre_aegis(w) {
@@ -88,14 +95,14 @@ export class Arts {
   }
   aegis(x, z) { const g = this.g; this.aegisOn = true; this.ward(50); g.sound.play('freeze'); g.rig.shake(.16); g.fx.decal(G.FROST, x, z, 2.4, 2.4, EL.frost.c, { y: .016 }); g.fx.wave(x, z, 3.2, .5, EL.frost.c, .9); g.fx.light(x, 1.4, z, 0x7fe4ff, 34, .6); g.fx.shards(x, .2, z, 14, 0xa5ecff, { speed: 4, up: 6, size: .06, glow: .6 }); for (let i = 0; i < 9; i++) { const a = i / 9 * TAU + rand(.3), h = rand(.25, .5); g.fx.crystal(x + Math.cos(a) * 1.2, z + Math.sin(a) * 1.2, h, h * .3, rand(.7, 1), 0x1f7cd0, Math.cos(a) * .5, Math.sin(a) * .4, i * .012, { clear: .2 }); } }
   /** Any shield, whatever gave it. */
-  ward(n) { const P = this.g.player; if (!(P.shield > 0)) { this.u.k.value = 0; this.kv = 0; this.u.wear.value = 0; } P.shield = Math.min(110, (P.shield || 0) + n); P.shMax = Math.max(P.shield, P.shield > n ? P.shMax || 0 : 0); this.left = Math.max(this.left > 0 ? this.left : 0, 9); this.u.out.value = 0; this.outT = null; }
+  ward(n, sort = 'ice') { const P = this.g.player; const vital = vitalAt(this.g.talents.level); n *= (1 + (this.g.stats.shieldK || 0)) * vital; if (!(P.shield > 0)) { this.sort = sort; this.u.k.value = 0; this.kv = 0; this.u.wear.value = 0; } P.shield = Math.min(110 * vital, (P.shield || 0) + n); P.shMax = Math.max(P.shield, P.shield > n ? P.shMax || 0 : 0); this.left = Math.max(this.left > 0 ? this.left : 0, 9); this.u.out.value = 0; this.outT = null; }
   /** The shield takes what it can; returns what is left of the blow. */
-  absorb(d) { const g = this.g, P = g.player, a = Math.min(P.shield, d); P.shield -= a; this.u.hit.value = 1; g.hud.number(P.x, 2.2, P.z, Math.round(a), '#9fe9ff'); g.sound.play('ice'); g.sound.play('splinter', .05); g.fx.shards(P.x, 1.1, P.z, 7, 0xbdf2ff, { speed: 5, up: 4, size: .05, glow: .6 }); if (P.shield <= .5) this.burst(); return d - a; }
+  absorb(d) { const g = this.g, P = g.player, a = Math.min(P.shield, d), hot = this.sort === 'fire', hard = { iron: ['#ff9a94', 0xd04a40], light: ['#ffe2a0', 0xffc860] }[this.sort]; P.shield -= a; this.u.hit.value = 1; g.hud.number(P.x, 2.2, P.z, Math.round(a), hot ? '#ffc27a' : hard ? hard[0] : '#9fe9ff'); g.sound.play(hot ? 'burn' : hard ? 'shieldbash' : 'ice'); if (!hot && !hard) g.sound.play('splinter', .05); if (g.stats.mod?.riposte && this.sort === 'light') { const e = g.spells.nearest(P.x, P.z, 3.4); if (e) g.after(.03, () => { g.spells.hit(e, 12, 'holy', { kb: 5, stagger: 2, dx: e.x - P.x, dz: e.z - P.z }); g.fx.sprite(S.STAR, e.x, e.h * .5, e.z, 1, .2, 0xfff0c4, { i: 1 }); }); } g.fx.shards(P.x, 1.1, P.z, 7, hot ? 0xff8a2a : hard ? hard[1] : 0xbdf2ff, { speed: 5, up: 4, size: .05, glow: hot ? 1.4 : .6 }); if (g.stats.mod?.thorn) { const e = g.spells.nearest(P.x, P.z, 3.6); if (e) g.after(.03, () => { g.spells.hit(e, 12, 'frost', { kb: 3, stagger: 2, dx: e.x - P.x, dz: e.z - P.z }); g.fx.crystal(e.x, e.z, .9, .22, .6, 0x1f7cd0, 0, 0, 0, { clear: .2 }); }); } if (P.shield <= .5) this.burst(); return d - a; }
   /** The facets fly apart; after an Aegis the cold goes with them. */
   burst() {
-    const g = this.g, P = g.player, fx = g.fx, { x, z } = P, was = this.aegisOn; P.shield = 0; this.left = 0; this.aegisOn = false; this.outT = 0; this.burstBig = was; this.u.wear.value = 1; this.at = [x, z]; const A = this.plate.a; for (let i = 0; i < 4; i++) fx.shards(A[i * 8], A[i * 8 + 1], A[i * 8 + 2], 5, 0xa5ecff, { speed: 6, up: 5, size: .09, glow: .6 }); this.pk = 0; if (!was) { g.sound.play('shatter', .06); fx.shards(x, 1.1, z, 18, 0xcdf6ff, { speed: 8, up: 6, size: .06, glow: .6 }); return; }
+    const g = this.g, P = g.player, fx = g.fx, { x, z } = P, was = this.aegisOn; P.shield = 0; this.left = 0; if (this.sort === 'fire') { this.sort = 'ice'; this.outT = null; this.u.k.value = 0; return this.coatEnd(x, z); } if (this.sort === 'iron' || this.sort === 'light') { const c = this.sort === 'iron' ? 0xff5a48 : 0xffc458; this.sort = 'ice'; this.outT = null; this.u.k.value = 0; fx.wave(x, z, 2.6, .4, c, .8); fx.embers(x, 1, z, 18, c, { speed: 7, up: 4, g: 9, size: .028, life: .6, i: 3 }); g.sound.play('shieldbash'); return; } this.aegisOn = false; this.outT = 0; this.burstBig = was; this.u.wear.value = 1; this.at = [x, z]; const A = this.plate.a; for (let i = 0; i < 4; i++) fx.shards(A[i * 8], A[i * 8 + 1], A[i * 8 + 2], 5, 0xa5ecff, { speed: 6, up: 5, size: .09, glow: .6 }); this.pk = 0; if (!was) { g.sound.play('shatter', .06); fx.shards(x, 1.1, z, 18, 0xcdf6ff, { speed: 8, up: 6, size: .06, glow: .6 }); return; }
     g.sound.play('aegisbreak'); g.stop(.05); g.rig.kick(4); g.rig.shake(.42); g.flash(EL.frost.c, .1); g.distort(x, z, 5.5, .5, .03); fx.light(x, 1.4, z, 0x9fe9ff, 56, .5); fx.sprite(S.STAR, x, 1.1, z, 2.6, .24, 0xcdf6ff, { i: 1 }); fx.shards(x, .8, z, 16, 0xa5ecff, { speed: 10, up: 9, size: .19, glow: .5, life: 2.4 }); fx.shards(x, 1.2, z, 18, 0xe2fbff, { speed: 12, up: 7, size: .08, glow: .7, life: 1.8 }); fx.embers(x, 1, z, 34, 0xd4f6ff, { speed: 13, up: 6, size: .03, life: 1, i: 3 }); fx.mist(x, z, 2.2, 7, 0x9fdcea);
-    fx.wave(x, z, 4.8, .5, EL.frost.c, 1.4); fx.form(F.ICEDISC, x, .03, z, 3.6, 1.1, EL.frost.c); fx.decal(G.FROST, x, z, 3.5, 2.8, EL.frost.c, { y: .016 }); for (let i = 0; i < 18; i++) { const a = i / 18 * TAU + rand(.2), r = rand(1.7, 3), h = rand(.45, 1.15); fx.crystal(x + Math.cos(a) * r, z + Math.sin(a) * r, h, h * .24, rand(.8, 1.3), 0x1f7cd0, Math.cos(a) * .8, Math.sin(a) * .7, r * .025, { clear: .2 }); } g.spells.near(x, z, 3.3, e => g.spells.hit(e, 26, 'frost', { freeze: 1.6, nova: true, kb: 5, dx: e.x - x, dz: e.z - z, big: true, stagger: 3 }));
+    fx.wave(x, z, 4.8, .5, EL.frost.c, 1.4); fx.form(F.ICEDISC, x, .03, z, 3.6, 1.1, EL.frost.c); fx.decal(G.FROST, x, z, 3.5, 2.8, EL.frost.c, { y: .016 }); for (let i = 0; i < 18; i++) { const a = i / 18 * TAU + rand(.2), r = rand(1.7, 3), h = rand(.45, 1.15); fx.crystal(x + Math.cos(a) * r, z + Math.sin(a) * r, h, h * .24, rand(.8, 1.3), 0x1f7cd0, Math.cos(a) * .8, Math.sin(a) * .7, r * .025, { clear: .2 }); } g.spells.near(x, z, 3.3, e => g.spells.hit(e, 26, 'frost', { how: 'blast', freeze: 1.6, nova: true, kb: 5, dx: e.x - x, dz: e.z - z, big: true, stagger: 3 }));
   }
 
   /* ---------- Astral Weaver ---------- */
@@ -106,19 +113,20 @@ export class Arts {
   }
   /** Two dark stars circle each other, closer and faster, until there is only one. */
   twin(x, z, dx, dz, tx, tz) {
-    const g = this.g, s = g.spells, fx = g.fx, c = EL.arcane.c, R = g.stats.sigR * (1 + (g.stats.area?.arcane || 0)), [cx, cz] = s.ahead(x, z, dx, dz, tx, tz), W = 2.5 * R, a0 = Math.atan2(dx, -dz), T = 1.4, col = [c.r, c.g, c.b], reach = 3.1 * R; g.rig.kick(4); g.flash(c, .1); g.sound.play('vortex'); g.cinematic(T + .3); fx.light(cx, 1.8, cz, c, 30, T * 1.6);
+    const g = this.g, s = g.spells, fx = g.fx, c = EL.arcane.c, R = g.stats.sigR * (1 + (g.stats.area?.arcane || 0)), [cx, cz] = s.ahead(x, z, dx, dz, tx, tz), W = 2.5 * R, a0 = Math.atan2(dx, -dz), T = 1.4, col = [c.r, c.g, c.b], reach = 3.1 * R; g.rig.kick(4); g.flash(c, .1); g.sound.play('well'); g.cinematic(T + .3); let held = 0; fx.light(cx, 1.8, cz, c, 30, T * 1.6);
     g.haze(cx, cz, 3.4 * R, T, -.24, 1); const H = [0, 1].map(i => { const h = { i, x: cx, y: 1.35, z: cz }; h.orb = fx.sprite(S.HOLE, cx, 1.35, cz, .1, T, c); h.disc = fx.forms.add(F.GALAXY, cx, .03, cz, 2.5 * R, T + .1, col); h.rib = fx.ribbon(h, i ? GOLD : c, .42, 6); h.w = { x: cx, z: cz, r: 2.6 * R, t: 0, d: T, s: -.8, hold: true }; fx.waves.push(h.w); return h; });
     const strands = [0, 1, 2].map(i => { const r = fx.arc(i === 1 ? GOLD : c, i === 1 ? .1 : .2, 9); if (r) r.kind = 6; return r; }); let tick = 0;
     this.run(T, (k, dt) => {
-      const e = k * k * (3 - 2 * k), rad = W * (1 - k ** 2.2 * .93), ang = a0 + e * 2.6 + k ** 3 * 7.5; for (const h of H) { const a = ang + h.i * Math.PI, o = Math.min(1, k / .14); h.x = cx + Math.cos(a) * rad; h.z = cz + Math.sin(a) * rad; h.y = 1.35 + Math.sin(g.t * 6 + h.i * 3) * .08; Object.assign(h.orb, { x: h.x, y: h.y, z: h.z, ax: 1.85 * R * io(o) * (1 - k ** 6 * .3), w: 1.85 * R * io(o) * (1 - k ** 6 * .3) }); if (h.disc) { h.disc.x = h.x; h.disc.z = h.z; } h.w.x = h.x; h.w.z = h.z; }
+      if (!held && (1 - k) * T < .5 * (g.flow ?? 1)) { held = 1; g.sound.play('suck', .1, (1 - k) * T / (g.flow ?? 1)); } const e = k * k * (3 - 2 * k), rad = W * (1 - k ** 2.2 * .93), ang = a0 + e * 2.6 + k ** 3 * 7.5; for (const h of H) { const a = ang + h.i * Math.PI, o = Math.min(1, k / .14); h.x = cx + Math.cos(a) * rad; h.z = cz + Math.sin(a) * rad; h.y = 1.35 + Math.sin(g.t * 6 + h.i * 3) * .08; Object.assign(h.orb, { x: h.x, y: h.y, z: h.z, ax: 1.85 * R * io(o) * (1 - k ** 6 * .3), w: 1.85 * R * io(o) * (1 - k ** 6 * .3) }); if (h.disc) { h.disc.x = h.x; h.disc.z = h.z; } h.w.x = h.x; h.w.z = h.z; }
       const [A, B] = H, vx = B.x - A.x, vz = B.z - A.z, l = Math.hypot(vx, vz) || 1; strands.forEach((r, i) => { if (!r) return; r.pts = []; for (let j = 0; j <= 14; j++) { const u = j / 14, bow = Math.sin(u * Math.PI), q = Math.sin(u * 5 + g.t * 9 + i * 2.1) * bow * l * .16; r.pts.push({ x: A.x + vx * u - vz / l * q, y: 1.35 + Math.cos(u * 5 + g.t * 9 + i * 2.1) * bow * l * .13, z: A.z + vz * u + vx / l * q, t: 0 }); } });
       s.near(cx, cz, reach + rad * .6, e => { const h = Math.hypot(A.x - e.x, A.z - e.z) < Math.hypot(B.x - e.x, B.z - e.z) ? A : B, m = Math.min(1, k * 1.3), X = h.x + (cx - h.x) * m, Z = h.z + (cz - h.z) * m, ex = X - e.x, ez = Z - e.z, d = Math.hypot(ex, ez) || 1, f = 34 * g.stats.pull / e.mass * Math.min(1, d) * dt; e.kx += ex / d * f; e.kz += ez / d * f; });
-      if ((tick -= dt) <= 0) { tick = .22; s.near(cx, cz, reach + rad * .4, e => s.hit(e, 6, 'arcane', { kb: 0, stagger: .5 })); }
+      if ((tick -= dt) <= 0) { tick = .22; s.near(cx, cz, reach + rad * .4, e => s.hit(e, 6, 'arcane', { how: 'beam', kb: 0, stagger: .5 })); }
       if (Math.random() < dt * 80) { const a = rand(TAU), q = reach * rand(.7, 1.2); fx.embers(cx + Math.cos(a) * q, rand(.1, 1.4), cz + Math.sin(a) * q, 1, Math.random() < .3 ? GOLD : c, { dir: a + Math.PI * .7, cone: .1, speed: q * 3.4, up: .4, g: 0, life: .5, size: .034, drag: 1.2, i: 2.6 }); if (Math.random() < .14) fx.shards(cx + Math.cos(a) * q, .2, cz + Math.sin(a) * q, 1, 0x4c4260, { speed: .1, up: 5, size: .12, life: .9 }); }
     }, () => { for (const h of H) fx.release(h.rib); for (const r of strands) if (r) { r.arc = .12; for (const p of r.pts) p.t = 0; fx.release(r); } this.merge(cx, cz, R); });
   }
-  merge(x, z, R) {
-    const g = this.g, s = g.spells, fx = g.fx, c = EL.arcane.c, r = 3.7 * R; g.sound.play('merge'); g.stop(.055); g.rig.kick(6); g.rig.shake(.6); g.flash(c, .09); g.distort(x, z, r * 1.9, .75, .05); g.distort(x, z, r * 1.1, .35, -.03);
+  merge(x, z, R, again) {
+    if (!again && this.g.stats.pass?.binary) { R *= 1.25; this.g.after(.75, () => this.merge(x, z, R * .85, true)); }
+    const g = this.g, s = g.spells, fx = g.fx, c = EL.arcane.c, r = 3.7 * R; g.sound.play('implode'); g.stop(.055); g.rig.kick(6); g.rig.shake(.6); g.flash(c, .09); g.distort(x, z, r * 1.9, .75, .05); g.distort(x, z, r * 1.1, .35, -.03);
     const core = fx.sprite(S.HOLE, x, 1.4, z, 2.1 * R, .46, c); this.run(.46, k => { core.ax = core.w = 2.1 * R * (1 - k ** 3 * .92); }); /* pushed first, so it is drawn over everything that glows: the black heart stays through the flash */ fx.sprite(S.GLOW, x, 1.3, z, 2.2, .2, 0xffd9a8, { i: .8 }); g.after(.12, () => fx.boom(x, 1.5, z, r * .62, .8, c)); fx.sprite(S.STAR, x, 1.3, z, r * 1.1, .3, GOLD, { i: .6 }); fx.form(F.GALAXY, x, .03, z, r * 1.25, 1.1, GOLD); fx.form(F.HELIX, x, .05, z, 1.9 * R, .8, c, { h: 2.6, spin: 7 }); fx.light(x, 1.7, z, 0xe0a0ff, 74, .6); fx.wave(x, z, r * 1.7, .6, c, 1.7); g.after(.07, () => fx.wave(x, z, r * 1.25, .55, GOLD, 0));
     for (let i = 0; i < 70; i++) { const a = rand(TAU); fx.embers(x + Math.cos(a) * .3, rand(.4, 1.8), z + Math.sin(a) * .3, 1, i % 3 ? i % 3 > 1 ? 0xe9b6ff : 0x9a5cff : GOLD, { dir: a + .8, cone: .25, speed: rand(6, 19), up: rand(1, 7), g: 8, size: rand(.022, .055), life: rand(.5, 1.2), drag: 2, i: 2.8 }); } fx.shards(x, .5, z, 14, 0x8a5fc0, { speed: 10, up: 10, glow: .8 }); s.blast(x, z, r, 60, 'arcane', { plain: true });
   }
@@ -135,15 +143,16 @@ export class Arts {
     P.x = p.x; P.z = p.z; P.vx = ax * 3.4; P.vz = az * 3.4; P.heroes[P.hero].feet.snap(); P.rig.cloth.snap(); P.rig.cloth.push(ax * 4.5, 1.8, az * 4.5); P.kick(3.4, 0, 1.4); P.squash = -.8; P.landT = 0; P.phase = 0; P.emp = 1.2;
     fx.decal(G.WAVE, p.x, p.z, 2.7, .42, c); fx.waves.push({ x: p.x, z: p.z, r: 2.7, t: 0, d: .42, s: .9 }); if (fx.waves.length > 3) fx.waves.shift(); fx.decal(G.WAVE, p.x, p.z, 1.9, .5, GOLD, { a: .7 }); const s2 = fx.decal(G.SIGIL, p.x, p.z, .4, .8, c); this.run(.8, (k, dt, t) => { s2.sx = s2.sz = 2 * (1 - (1 - clamp(t / .3)) ** 3); s2.rot = -t * 2; }); g.distort(x0, z0, 2.6, .4, .02); g.distort(p.x, p.z, 3.2, .35, .016); g.haze(x0, z0, 2, .7, -.3, .9);
     fx.sprite(S.STAR, p.x, 1, p.z, 1.6, .24, c, { i: 1.1 }); fx.light(p.x, 1.2, p.z, 0xc070ff, 38, .45); fx.embers(p.x, .3, p.z, 22, 0xd9b0ff, { speed: 7, up: 2.4, size: .028, life: .6, drag: 2.4, i: 3 });
-    if (g.stats.unbound) { P.dashCd = 0; P.spare = g.stats.dashes || 0; g.spells.vortex(x0, z0, 2.3, 1.1, 4, 14); } else g.spells.blast(x0, z0, 2.2, 18, 'arcane', { plain: true }); g.spells.blast(p.x, p.z, 2.3, 18, 'arcane', { plain: true, kb: 11, stagger: 4 });
+    if (P.twin) return; if (g.stats.unbound) { P.dashCd = 0; P.spare = g.stats.dashes || 0; g.spells.vortex(x0, z0, 2.3, 1.1, 4, 14); } else g.spells.blast(x0, z0, 2.2, 18, 'arcane', { plain: true }); g.spells.blast(p.x, p.z, 2.3, 18, 'arcane', { plain: true, kb: 11, stagger: 4 });
   }
   update(dt) {
-    const g = this.g, P = g.player, u = this.u; for (const k in this.cd) if (this.cd[k] > 0 && (this.cd[k] -= dt) <= 0) { this.cd[k] = 0; if (g.talents.quick.includes(k)) g.sound.play('ready'); }
-    if (P.shield > 0 && !P.dead && (this.left -= dt) <= 0) this.burst(); if (P.dead && P.shield) { P.shield = 0; this.outT = 0; } const on = P.shield > 0;
-    if (on) { const h = Math.min(dt, .03); this.kv = (this.kv || 0) + ((1 - u.k.value) * 210 - (this.kv || 0) * 17) * h; u.k.value += this.kv * h; u.pos.value.set(P.x, 0, P.z); u.wear.value = damp(u.wear.value, 1 - P.shield / (P.shMax || 1), 9, dt); if (Math.random() < dt * 16) { const a = rand(TAU), r = rand(.2, .85); g.fx.embers(P.x + Math.cos(a) * r, rand(.3, 1.9), P.z + Math.sin(a) * r, 1, 0xe8fbff, { dir: a + 1.6, cone: .3, speed: .9, up: .5, g: .5, life: 1.3, size: .02, drag: .4 }); } }
+    const g = this.g, P = g.player, u = this.u; for (const k in this.cd) if (this.cd[k] > 0 && (this.cd[k] -= dt) <= 0) { this.cd[k] = 0; if (this.on(k)) g.sound.play('ready'); }
+    if (P.shield > 0 && !P.dead && (this.left -= dt) <= 0) this.burst(); if (P.dead && P.shield) { P.shield = 0; this.outT = 0; } const hot = P.shield > 0 && this.sort === 'fire', on = P.shield > 0 && !hot; if (hot && !P.dead) this.coatOf(dt);
+    if (on) { const oath = this.sort === 'light', iron = this.sort === 'iron'; u.hue.value.set(oath ? 1.5 : 1.25, oath ? .78 : .16, oath ? .2 : .1, oath || iron ? 1 : 0); const h = Math.min(dt, .03); this.kv = (this.kv || 0) + ((1 - u.k.value) * 210 - (this.kv || 0) * 17) * h; u.k.value += this.kv * h; u.pos.value.set(P.x, 0, P.z); u.wear.value = damp(u.wear.value, 1 - P.shield / (P.shMax || 1), 9, dt); if (Math.random() < dt * 16) { const a = rand(TAU), r = rand(.2, .85); g.fx.embers(P.x + Math.cos(a) * r, rand(.3, 1.9), P.z + Math.sin(a) * r, 1, oath ? 0xffdf90 : iron ? 0xff8a70 : 0xe8fbff, { dir: a + 1.6, cone: .3, speed: .9, up: .5, g: .5, life: 1.3, size: .02, drag: .4 }); } }
     else if (this.outT !== null && this.outT !== undefined) { this.outT += dt; const q = this.outT / (this.burstBig ? .42 : .28); u.out.value = (1 - (1 - Math.min(1, q)) ** 2.4) * (this.burstBig ? 2.6 : 1); u.k.value = Math.max(0, 1 - q * q); if (q >= 1) { this.outT = null; u.k.value = u.out.value = 0; } } else u.k.value = 0;
     u.hit.value = damp(u.hit.value, 0, 7, dt); this.shell.visible = u.k.value > .01;
-    this.a += dt * 1.25; this.pk = damp(this.pk, on ? 1 : 0, on ? 8 : 30, dt); this.plates.visible = this.pk > .02; if (this.plates.visible) { for (let i = 0; i < 4; i++) { const a = this.a + i / 4 * TAU; this.plate.a.set([P.x + Math.cos(a) * 1.5, 1.02 + Math.sin(this.a * 1.6 + i * 1.7) * .12, P.z + Math.sin(a) * 1.5, .62 * this.pk, a, Math.sin(this.a * 1.1 + i) * .16, i * .23, 0], i * 8); } this.plate.buf.needsUpdate = true; }
+    this.a += dt * 1.25; this.pk = damp(this.pk, on && this.sort === 'ice' ? 1 : 0, on ? 8 : 30, dt); this.plates.visible = this.pk > .02; if (this.plates.visible) { for (let i = 0; i < 4; i++) { const a = this.a + i / 4 * TAU; this.plate.a.set([P.x + Math.cos(a) * 1.5, 1.02 + Math.sin(this.a * 1.6 + i * 1.7) * .12, P.z + Math.sin(a) * 1.5, .62 * this.pk, a, Math.sin(this.a * 1.1 + i) * .16, i * .23, 0], i * 8); } this.plate.buf.needsUpdate = true; }
     this.fan.update(dt);
   }
 }
+Object.assign(Arts.prototype, SCHOOLS, DEEDS);

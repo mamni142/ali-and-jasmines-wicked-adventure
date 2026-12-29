@@ -1,6 +1,7 @@
 // Shared uniforms, tileable noise and the analytic SDF effect shaders (TSL -> WGSL on WebGPU, GLSL on WebGL2).
+import { COLS, ROWS, STEP, X0, Z0 } from '../world/peak.js';
 import * as THREE from 'three/webgpu';
-import { Fn, If, texture, uniform, uniformArray, attribute, varying, vec2, vec3, vec4, float, uv, sin, cos, abs, length, atan, fract, floor, max, min, mix, smoothstep, step, clamp, exp, sqrt, pow, normalize, cross, dot, fwidth, dFdx, dFdy, cameraViewMatrix, cameraPosition, positionGeometry, mod, positionWorld } from 'three/tsl';
+import { Fn, If, select, texture, uniform, uniformArray, attribute, varying, vec2, vec3, vec4, float, uv, sin, cos, abs, length, atan, fract, floor, max, min, mix, smoothstep, step, clamp, exp, sqrt, pow, normalize, cross, dot, fwidth, dFdx, dFdy, cameraViewMatrix, cameraPosition, positionGeometry, mod, positionWorld, output } from 'three/tsl';
 import { rng } from './util.js';
 
 /* ---------- tileable noise: R fbm, G fbm (other seed), B cell distance, A white ---------- */
@@ -24,11 +25,24 @@ export const GRAIN = .588, grainTex = (() => { // seven octaves up from the eye'
   const t = new THREE.DataTexture(d, N, N); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = 4; t.needsUpdate = true; return t; })();
 export const nz = p => texture(noiseTex, p).level(float(0));
 
+/** The mountain's heights (and how far off its paths one is) as a picture, so that marks on the ground can lie on a slope. Filled by world/frostspire.js. */
+export const peakTex = new THREE.DataTexture(new Uint16Array(COLS * ROWS * 2), COLS, ROWS, THREE.RGFormat, THREE.HalfFloatType); peakTex.minFilter = peakTex.magFilter = THREE.LinearFilter; peakTex.generateMipmaps = false;
+/** The painted ground, so that what is spilt on it can find the joints between the stones. The pictures are put in by world/environment.js once they are painted. */
+const plain1 = () => { const t = new THREE.DataTexture(new Uint8Array([255, 0, 0, 255]), 1, 1); t.needsUpdate = true; return t; };
+export const LAND = { clearing: texture(plain1()), road: texture(plain1()), square: texture(plain1()), splat: texture(plain1()), size: uniform(1), town: uniform(new THREE.Vector2(1e4, 1e4)) };
+/** 1 down in a joint between two stones, 0 on their backs and wherever nothing is paved. */
+const jointAt = W => { const low = (h, a, b) => smoothstep(b, a, h), home = smoothstep(24.5, 22, length(W)), town = smoothstep(14, 11.5, length(W.sub(LAND.town))), way = smoothstep(.42, .56, LAND.splat.sample(W.div(LAND.size).add(.5)).level(0).r); return mix(max(low(LAND.road.sample(W.div(20).mul(1.07).add(.31)).level(1).a, .36, .56).mul(way), low(LAND.square.sample(W.div(20)).level(1).a, .36, .56).mul(town)), low(LAND.clearing.sample(W.div(60).add(.5)).level(1).a, .34, .58).mul(smoothstep(19, 16, length(W))), home).mul(indoors(W).oneMinus()); };
+/** Where the corner of that picture lies: the steep worlds take turns to use it. */
+export const peakO = uniform(new THREE.Vector2(X0, Z0));
+export const TILE_PEAK = 20, peakH = p => texture(peakTex, vec2(p.x.sub(peakO.x).div(STEP).add(.5).div(COLS), peakO.y.sub(p.y).div(STEP).add(.5).div(ROWS))).level(0).r;
 export const U = {
   sway: (o, y) => sin(U.time.mul(.93).add(o.x)).mul(.021).add(sin(U.time.mul(1.61).add(o.x)).mul(.007)).mul(y), // a hanging crown of candles, y below its hook
   houseTower: uniform(new THREE.Vector4()), // castles only: 1, level the back towers are capped at, the front ones, how much higher the near parapet may stand
+  peak: uniform(0), // 1 while the hero walks the mountain's slopes
   lift: uniform(0), // how high above the ground the hero's floor is; the world sinks by that much, so all that lives stays near zero
+  houseStone: uniform(new THREE.Color(0x6b5d52)), // what its walls are made of, all the way through
   house: uniform(new THREE.Vector4(0, 0, 0, 0)), houseTurn: uniform(new THREE.Vector4(1, 0, 0, 0)), houseCut: uniform(new THREE.Vector4(0, 99, 0, 0)), // the building the hero is in: middle and half size; cos, sin, -, how far eaves reach; storey floor, ceiling, how far opened
+  blaze: uniformArray([0, 1, 2].map(() => new THREE.Vector4(0, 3, 0, 0)), 'vec4'), // the three nearest fires: where, how strong; worn stone mirrors them
   time: uniform(0),            // game time, slows with hit-stop
   player: uniform(new THREE.Vector3()),
   playerNdc: uniform(new THREE.Vector2()),
@@ -38,6 +52,7 @@ export const U = {
   spark: uniform(new THREE.Vector4(0, -99, 0, 0)), sparkC: uniform(new THREE.Color(0, 0, 0)), // brightest spell light: position, reach
   shift: uniform(new THREE.Vector4(0, 0, 0, 0)), // element change: a ring of light, x, z, radius, strength
   windDir: uniform(new THREE.Vector2(.93, .37)), // the way it blows
+  bright: uniform(.15), // how light the country is all round: .15 at night in the wood, .9 on open snow
   wet: uniform(0), open: uniform(0), sky: uniform(new THREE.Color(.05, .06, .1)), // rain on the ground, how little leaf there is overhead, what the puddles mirror
   weather: uniform(new THREE.Vector4(0, 0, .3, 0)), // rain, snow, leaves, stars: 0..1
   flash: uniform(0),           // sheet lightning far away, 0..1
@@ -71,6 +86,8 @@ const shade = (W, n) => { return mix(vec3(1.05, 1, .95), mix(vec3(.42, .39, .76)
 /** One wind for everything that grows: broad waves rolling over the clearing along U.windDir, 0 in the lull and 1 on the crest. */
 export const windAt = xz => { const T = U.time, D = U.windDir, q = dot(xz, D), k = texture(noiseTex, xz.mul(.0165).sub(D.mul(T.mul(.017)))).level(float(0)), n = k.r, m = k.g; return smoothstep(.25, 1, sin(q.mul(.46).sub(T.mul(2)).add(n.mul(6.5))).mul(.5).add(.5)).mul(smoothstep(.34, .6, m)); };
 export const PREMULT = { transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendEquation: THREE.AddEquation, fog: false, toneMapped: true };
+/** The same for spells. Over bright snow, light added to light is only white: there each spell covers what lies behind it instead, a little deeper and richer in colour, so its outline and its hue survive. */
+export const SPELL = { ...PREMULT, outputNode: (() => { const k = smoothstep(.2, .9, U.bright), c = output.rgb, a = output.a, over = max(max(c.r, c.g), c.b).sub(a).clamp(0, 1), l = dot(c, vec3(.3, .55, .15)); return vec4(mix(vec3(l), c, k.mul(.4).add(1)).max(0).mul(k.mul(-.2).add(1)), a.add(a.oneMinus().mul(over).mul(k).mul(.82))); })() };
 
 /** The star in the astral shrine, and what its violet and gold light adds to stone of colour `c` with normal `n`. */
 export const SHRINE = { x: 120, y: 3.32, z: 45.4 };
@@ -80,6 +97,14 @@ export const FOUNT = { x: 0, y: 4.08, z: 85.5 };
 const fountLight = Fn(([W, n, c]) => { const o = vec3(0).toVar(), D = vec3(FOUNT.x, 2.2, FOUNT.z).sub(W).toVar(), d = length(D).toVar(); If(d.lessThan(8), () => {
   const T = U.time, q = W.xz.add(n.xz.mul(W.y.mul(.8))).mul(.16).toVar(), a = texture(noiseTex, q.add(vec2(T.mul(.012), T.mul(-.009)))).level(float(0)).r, b = texture(noiseTex, q.mul(1.23).add(vec2(T.mul(-.011), T.mul(.013))).add(.37)).level(float(0)).g, web = smoothstep(.075, 0, abs(a.sub(b))).pow(1.5), k = smoothstep(8, 1.5, d).pow(2), f = dot(n, D.div(d)).max(0).mul(.7).add(.3), g = sin(atan(D.z, D.x).mul(2).add(T.mul(.35))).mul(.5).add(.5).mul(.6);
   o.assign(mix(vec3(.08, .8, 1.35), vec3(1.5, .95, .35), g).mul(c.add(.012)).mul(k).mul(f).mul(web.mul(2.6).add(.55))); }); return o; });
+/** Worn stone. Feet have polished what stands highest, in lanes and patches; joints and chipped places stay dull. It mirrors the nearest fires warm, and the moon behind the wood lays a cold edge on every shoulder turned away.
+ *  n: the stone's own slope, h: its height (0 in the joint, 1 on top), k: how much of it is stone at all, g: its grain. */
+const MOON = new THREE.Vector3(.34, .5, -.79).normalize();
+export const polish = Fn(([W, n, h, k, g]) => { const o = vec3(0).toVar(); If(k.greaterThan(.01), () => {
+  const wear = texture(noiseTex, W.xz.mul(.115)).level(float(1)), gloss = smoothstep(.36, .64, wear.r.mul(.7).add(wear.b.mul(.3))).mul(.75).add(.25).mul(smoothstep(.46, .74, h)).mul(g.sub(.5).mul(2.6).add(1).clamp(.25, 1.7)).mul(k).toVar(), V = U.view;
+  for (let i = 0; i < 3; i++) { const b = U.blaze.element(i), D = b.xyz.sub(W).toVar(), d2 = dot(D, D).toVar(), L = D.div(sqrt(d2)).toVar(), s = dot(n, normalize(L.add(V))).max(0).toVar(); o.addAssign(vec3(1.25, .56, .2).mul(b.w).mul(smoothstep(110, 0, d2)).mul(s.pow(26).mul(.22).add(s.pow(110).mul(.5)))); }
+  const m = dot(n, normalize(vec3(MOON).add(V))).max(0).toVar(), lee = dot(n, vec3(MOON)).sub(.42).max(0); o.addAssign(vec3(.36, .52, 1).mul(m.pow(70).mul(.17).add(lee.mul(.1)))); o.mulAssign(gloss);
+}); return o; });
 /** Light from the two great crystals of the world. */
 export const shrineLight = (W, n, c) => astralLight(W, n, c).add(fountLight(W, n, c));
 
@@ -94,15 +119,17 @@ export const ridge = (n, w) => smoothstep(w, 0, abs(n.sub(.5)));
 const seg2 = (q, a, b) => { const pa = q.sub(a), ba = b.sub(a), t = clamp(dot(pa, ba).div(dot(ba, ba).max(1e-4)), 0, 1); return length(pa.sub(ba.mul(t))); };
 
 /* ---------- GROUND: telegraphs, shockwaves, sigils, vortices, scorch, frost ---------- */
-export const G = { SHADOW: 0, CIRCLE: 1, CONE: 2, LINE: 3, WAVE: 4, SIGIL: 5, VORTEX: 6, FIRE: 7, FROST: 8, VOLT: 9, AIM: 10, GLOW: 11, LOCK: 12, METEOR: 13, RING: 14 };
+export const G = { SHADOW: 0, CIRCLE: 1, CONE: 2, LINE: 3, WAVE: 4, SIGIL: 5, VORTEX: 6, FIRE: 7, FROST: 8, VOLT: 9, AIM: 10, GLOW: 11, LOCK: 12, METEOR: 13, RING: 14, DIAMOND: 15, DOTS: 16, BLOOD: 18, MELT: 19, GLASS: 20 };
 export function groundMaterial() {
-  const m = new THREE.MeshBasicNodeMaterial(PREMULT);
+  const m = new THREE.MeshBasicNodeMaterial(SPELL);
   const a = attribute('i0', 'vec4'), b = attribute('i1', 'vec4'), c = attribute('i2', 'vec4'), e = attribute('i3', 'vec4');
   const l = positionGeometry.xz.mul(a.zw), w = rot(l, b.x);
-  { const P = vec3(w.x.add(a.x), e.y, w.y.add(a.y)); m.positionNode = P.add(normalize(cameraPosition.sub(P)).mul(.12)); } // drawn a touch nearer the eye, so raised flagstones never swallow it
-  const B = varying(b), C = varying(c), E = varying(e), S = varying(a.zw), P = varying(positionGeometry.xz);
+  { const at = vec2(w.x.add(a.x), w.y.add(a.y)), P = vec3(at.x, e.y.add(peakH(at).sub(peakH(a.xy)).mul(U.peak)), at.y); m.positionNode = P.add(normalize(cameraPosition.sub(P)).mul(U.bright.mul(.14).add(.1))); } // drawn a touch nearer the eye, so raised flagstones never swallow it
+  const B = varying(b), C = varying(c), E = varying(e), S = varying(a.zw), P = varying(positionGeometry.xz), NB = [4, 5, 6].map(i => varying(attribute('i' + i, 'vec4')));
+  /* Marks of one kind that touch are one: how far each reaches comes out of the ground (`lim`), so every mark can work out its neighbours' outlines as well as its own. D: how deep inside them all together, in metres; w: how much of this spot is this mark's to paint */
+  const join = (q, dist, R, lim, need) => { const own = R.mul(lim).sub(dist).toVar(), sum = float(0).toVar(), take = float(0).toVar(); for (const n of NB) { const d = n.z.mul(lim).sub(length(q.sub(n.xy))), on = step(.01, n.z), k = d.sub(own); sum.addAssign(exp(k.mul(6).min(16)).mul(on)); take.addAssign(exp(k.mul(26).min(16)).mul(on).mul(need ? smoothstep(-.06, .04, d) : 1)); } return { D: own.add(sum.add(1).log().div(6)).toVar(), w: take.add(1).reciprocal().toVar() }; };
   m.colorNode = Fn(() => {
-    const p = P.toVar(), r = length(p).toVar(), gx0 = dFdx(P), gy0 = dFdy(P), un = p.div(r.max(1e-4)), aa = max(length(vec2(dot(un, gx0), dot(un, gy0))).mul(1.25), .0015).toVar(), ang = atan(p.y, p.x).toVar();
+    const p = P.toVar(), b0w = rot(p.mul(S), B.x).add(varying(a.xy)), e0y = E.y, r = length(p).toVar(), gx0 = dFdx(P), gy0 = dFdy(P), un = p.div(r.max(1e-4)), aa = max(length(vec2(dot(un, gx0), dot(un, gy0))).mul(1.25), .0015).toVar(), ang = atan(p.y, p.x).toVar();
     const type = B.y, t = B.z, seed = B.w, col = C.rgb, A = C.a, T = U.time;
     const rgb = vec3(0).toVar(), al = float(0).toVar();
     const ax = fwidth(p.x).toVar(), ay = fwidth(p.y).toVar();
@@ -117,13 +144,23 @@ export function groundMaterial() {
     };
     // distance to the nearest Voronoi edge: razor cracks for magma and ice
     const vor = q => { const c0 = floor(q), f0 = fract(q), d1 = float(9).toVar(), d2 = float(9).toVar(); for (let a = -1; a < 2; a++) for (let b = -1; b < 2; b++) { const o = vec2(a, b), h = fract(sin(vec2(dot(c0.add(o), vec2(127.1, 311.7)), dot(c0.add(o), vec2(269.5, 183.3)))).mul(4375.85)), l = length(o.add(h.mul(.86)).sub(f0)); d2.assign(min(d2, max(d1, l))); d1.assign(min(d1, l)); } return d2.sub(d1); };
+    /* nothing fades like a sticker: age eats it grain by grain, the thin rim first and the thick heart last */ const worn = (t, n, d) => { const q = smoothstep(.62, 1, t).mul(1.5); return smoothstep(q.sub(.14), q, n.mul(.62).add(smoothstep(0, .4, d).mul(.62)).add(.14)); };
     If(type.lessThan(.5), () => { al.assign(exp(r.mul(r).mul(-3.6)).sub(.027).max(0).mul(.72)); })
+      .ElseIf(type.greaterThan(19.5), () => { // lightning in snow: branching veins of dark blue glass, lit from inside while they are hot
+        const W = b0w, Z = b0w.mul(.26), wq = nz(Z).rg.sub(.5), n = wq.x.add(.5), n2 = nz(Z.mul(2.7).add(wq.mul(.7))).g, arms = floor(fract(seed.mul(7)).mul(4)).add(3), e0 = abs(sin(ang.mul(arms.mul(.5)).add(seed.mul(23)).add(n.sub(.5).mul(4.6)).add(n2.sub(.5).mul(2.6)))).mul(r).mul(S.x).div(arms.mul(.5)), wd = r.oneMinus().max(0).mul(.19).mul(smoothstep(.02, .4, r).mul(.85).add(.15)), twig = smoothstep(.03, .012, abs(nz(W.mul(.3)).b.sub(.5))).mul(smoothstep(.8, .35, r)), c = max(smoothstep(wd, wd.mul(.55), e0), twig).mul(smoothstep(1, .8, r)).mul(smoothstep(.12, .42, r)), rim = smoothstep(wd.mul(2).add(.05), wd, e0).mul(smoothstep(.95, .6, r)).mul(smoothstep(.12, .42, r)).mul(c.oneMinus()), out = smoothstep(1, .75, t), hot = t.oneMinus().pow(16);
+        rgb.assign(vec3(.004, .015, .06).add(vec3(.08, .2, .42).mul(smoothstep(.62, .75, n2))).add(vec3(.2, .8, 2.2).mul(hot)).mul(c).add(vec3(.03, .1, .24).add(vec3(.05, .4, 1.1).mul(hot)).mul(rim).mul(.6)).mul(out)); al.assign(c.mul(.93).add(rim.mul(.5)).mul(out).min(1));
+      })
+      .ElseIf(type.greaterThan(18.5), () => { // fire in snow: a pit down to the wet rock, glowing veins that die, a wall of slush round it
+        const W = b0w, Z = b0w.mul(.24), wq = nz(Z).rg.sub(.5), n = nz(Z.mul(.5).add(.37)).g, n2 = nz(Z.mul(2.7).add(wq.mul(.7))).g, n3 = nz(W.mul(.95).add(wq.mul(1.3))).r, J = join(W, r.mul(S.x), smoothstep(0, .06, t).mul(smoothstep(.6, 1, t).mul(-.3).add(1)).mul(S.x), n.sub(.5).mul(.7).add(n2.sub(.5).mul(.4)).add(.66).clamp(.3, .86)), d = J.D.div(S.x.max(.6)), pit = smoothstep(.01, .14, d), slush = smoothstep(-.05, .02, d).mul(smoothstep(.2, .07, d)), out = smoothstep(1, .8, t).mul(J.w), hot = smoothstep(.42, 0, t), cell = nz(floor(W.mul(11)).div(97)).a, spark = step(.965, cell).mul(sin(T.mul(4).add(cell.mul(900))).mul(.5).add(.5).pow(3));
+        const rock = mix(vec3(.009, .01, .014), vec3(.055, .058, .068), n3).add(vec3(.2, .3, .38).mul(smoothstep(.6, .72, n3.mul(.6).add(n2.mul(.4))))).add(vec3(2.4, .42, .025).mul(max(smoothstep(.022, .005, abs(n2.sub(.5))), smoothstep(.03, .008, abs(n3.sub(.5))).mul(.55)).mul(smoothstep(.36, .6, nz(Z.mul(1.6)).b))).mul(hot).mul(smoothstep(.02, .3, d))), ice = mix(vec3(.06, .17, .28), vec3(.62, .8, .92), n3.mul(smoothstep(.1, -.02, d)).mul(1.5).min(1)).add(spark.mul(2.2));
+        rgb.assign(mix(rock, ice, slush).mul(max(pit, slush)).mul(out)); al.assign(max(pit.mul(.93), slush.mul(.85)).mul(out));
+      })
       .ElseIf(type.lessThan(1.5), () => { tele(r.sub(.98), r.sub(t.mul(.98)), aa); })
       .ElseIf(type.lessThan(2.5), () => {
         const side = abs(ang).sub(E.x).mul(r); tele(max(r.sub(.98), side), r.sub(t.mul(.98)), aa);
       })
       .ElseIf(type.lessThan(3.5), () => {
-        const d = max(abs(p.y).sub(.94), abs(p.x).sub(.99)); tele(d, p.x.mul(.5).add(.5).sub(t), max(ax, ay));
+        const thin = step(S.y, .5), ux = p.x.mul(S.x).add(seed.mul(31)), tear = nz(vec2(ux.mul(.11), seed)).r.sub(.5).mul(1.5).add(nz(vec2(ux.mul(.43), seed.add(.4))).g.sub(.5).mul(.75)).clamp(-.62, .62), d = max(abs(p.y.sub(tear.mul(thin))).sub(mix(float(.94), nz(vec2(ux.mul(.9), .7)).b.mul(.4).add(.08), thin)), abs(p.x).sub(.99)).toVar(); tele(d, p.x.mul(.5).add(.5).sub(t), max(ax, ay));
         const chev = fract(p.x.mul(S.x).mul(.45).sub(abs(p.y).mul(.35)).sub(T.mul(1.6)));
         const u = p.x.mul(.5).add(.5), back = t.sub(u), inn = fill(d, ay), run = fract(T.mul(1.35)), hot = smoothstep(.05, 0, abs(u.sub(run.mul(t)))).mul(step(u, t)).mul(run.oneMinus().mul(.6).add(.4)), wake = smoothstep(.34, 0, back).mul(step(0, back)); rgb.addAssign(col.mul(smoothstep(.86, .9, chev).mul(inn).mul(step(0, back).mul(.55).add(.2)))); rgb.addAssign(mix(col, vec3(1), .35).mul(wake.mul(wake).mul(.95).add(hot.mul(.55)).add(smoothstep(.014, .002, abs(back)).mul(1.5))).mul(inn)); rgb.addAssign(col.mul(line(p.x.sub(.965), float(.012), ax).mul(inn).mul(E.x).mul(1.6))); // the last: a bar where the way is shut
       })
@@ -153,30 +190,63 @@ export function groundMaterial() {
         rgb.assign(deep.mul(dust).add(mix(deep, hotc, inn.add(f1.mul(.25)).min(1)).mul(fil).mul(inn.mul(.75).add(.7))).add(hotc.mul(glint).mul(.8)).mul(edge).mul(mix(hole.oneMinus(), hole.mul(1.6).add(1), lava)).mul(env)); al.assign(max(edge.mul(mix(float(.8), wv.mul(.7).add(.5), lava)).min(1), hole.mul(lava.oneMinus())).mul(env));
       })
       .ElseIf(type.lessThan(7.5), () => { // scorched crust, molten seams that cool from the rim inward
-        const W0 = p.mul(vec2(S.x, S.y)), wp = W0.mul(.085).add(seed), w1 = nz(wp).r, w2 = nz(wp.mul(2.6)).g, env = smoothstep(0, .05, t), shape = smoothstep(.98, .8, r.add(w1.sub(.5).mul(.8)).add(w2.sub(.5).mul(.3)));
+        const W0 = b0w, wp = W0.mul(.085), w1 = nz(wp).r, w2 = nz(wp.mul(2.6)).g, env = smoothstep(0, .05, t), limF = float(.66).add(nz(W0.mul(.115).add(.61)).b.sub(.5).mul(.7)).add(w2.sub(.5).mul(.55)).add(nz(W0.mul(.8)).g.sub(.5).mul(.2)).clamp(.3, .94), J = join(W0, r.mul(S.x), S.x.mul(smoothstep(.6, 1, t).mul(-.3).add(1)), limF), shape = smoothstep(0, S.x.mul(.2).min(.45), J.D).mul(smoothstep(1, .93, r)).mul(J.w); /* cracks and crust belong to the ground, so two burns side by side are one; how far it reached is its own */
         // Fissures, not a web: torn rays from the point of impact, a few warped main breaks whose width wanders to nothing, and stray hairlines
-        const n3 = nz(W0.mul(.47).sub(seed)).r, pa = nz(W0.mul(.1).add(.3).add(seed)).g, pb = nz(W0.mul(.16).add(.7).sub(seed)).r, bendy = vec2(w1.sub(.5), w2.sub(.5)).mul(3.4).add(vec2(w2.sub(.5), n3.sub(.5)).mul(1.1)), cool = smoothstep(.12, .72, t), heat = smoothstep(1.1, .15, r.add(t.mul(.6)).add(w1.sub(.5).mul(.5)));
-        const e0 = abs(sin(ang.mul(3).add(seed.mul(20)).add(w1.sub(.5).mul(7)).add(w2.sub(.5).mul(3.2)).add(n3.sub(.5).mul(.9)))).mul(r).mul(S.x).mul(.33), wd0 = r.oneMinus().max(0).pow(1.2).mul(pb.sub(.3).max(0)).mul(.42).mul(S.x.mul(.25).min(1)), e1 = vor(W0.mul(.6).add(seed.mul(37)).add(bendy)), wd1 = pa.sub(.44).max(0).mul(1.1).mul(r.mul(-.8).add(1).max(0)), e2 = vor(W0.mul(1.45).add(seed.mul(71)).add(bendy.mul(1.5)));
-        const c0 = smoothstep(wd0, wd0.mul(.6), e0).mul(step(.006, wd0)), c1 = smoothstep(wd1, wd1.mul(.6), e1).mul(step(.01, wd1)), c2 = smoothstep(.04, .012, e2).mul(smoothstep(.54, .66, pb)).mul(.6), crack = max(max(c0, c1), c2).mul(heat), heart = max(smoothstep(wd0.mul(.5), wd0.mul(.12), e0).mul(step(.03, wd0)), smoothstep(wd1.mul(.45), wd1.mul(.1), e1).mul(step(.05, wd1))).mul(smoothstep(.3, .7, heat)), rimD = max(smoothstep(wd0.mul(3).add(.16), wd0, e0), smoothstep(wd1.mul(2).add(.14), wd1, e1)).mul(.8).add(n3.sub(.3).mul(.5)).clamp(0, 1), pulse = sin(T.mul(2.4).add(w1.mul(9))).mul(.12).add(.95);
-        rgb.assign(mix(vec3(.62, .012, .003), mix(vec3(1.7, .3, .012), vec3(.42, .012, .004), cool), smoothstep(.2, .7, crack)).mul(crack).mul(smoothstep(1, .66, t)).add(vec3(1, .72, .24).mul(2).mul(heart).mul(cool.oneMinus())).add(vec3(.075, .064, .067).mul(max(c0, c1)).mul(smoothstep(.5, .85, t))).mul(pulse).mul(shape).mul(env).add(vec3(.02, .012, .014).mul(shape))); al.assign(shape.mul(rimD.mul(.4).add(.5)).mul(env).mul(smoothstep(1, .72, t)));
+        const n3 = nz(W0.mul(.47)).r, pa = nz(W0.mul(.1).add(.3)).g, pb = nz(W0.mul(.16).add(.7)).r, rays = floor(fract(seed.mul(7)).mul(3)).add(3), blown = smoothstep(.3, .36, fract(seed.mul(3.7))), bendy = vec2(w1.sub(.5), w2.sub(.5)).mul(3.4).add(vec2(w2.sub(.5), n3.sub(.5)).mul(1.1)), cool = smoothstep(.12, .72, t), heat = smoothstep(1.1, .15, r.add(t.mul(.6)).add(w1.sub(.5).mul(.5)));
+        const e0 = abs(sin(ang.mul(rays.mul(.5)).add(seed.mul(20)).add(w1.sub(.5).mul(7)).add(w2.sub(.5).mul(3.2)).add(n3.sub(.5).mul(.9)))).mul(r).mul(S.x).div(rays.mul(.5)), wd0 = r.oneMinus().max(0).pow(1.2).mul(pb.sub(.3).max(0)).mul(.34).mul(blown).mul(S.x.mul(.25).min(1)), e1 = vor(W0.mul(.6).add(bendy)), wd1 = pa.sub(.44).max(0).mul(1.1).mul(r.mul(-.8).add(1).max(0)), e2 = vor(W0.mul(1.45).add(bendy.mul(1.5)));
+        const c0 = smoothstep(wd0, wd0.mul(.6), e0).mul(step(.006, wd0)), c1 = smoothstep(wd1, wd1.mul(.6), e1).mul(step(.01, wd1)), c2 = smoothstep(.04, .012, e2).mul(smoothstep(.54, .66, pb)).mul(.6), jt = jointAt(W0), run = jt.mul(smoothstep(.4, .56, pa.mul(.55).add(w2.mul(.45)))).mul(smoothstep(.8, .25, r.add(t.mul(.5)))), crack = max(max(max(c0, c1), c2), run.mul(.62)).mul(heat), heart = max(smoothstep(wd0.mul(.5), wd0.mul(.12), e0).mul(step(.03, wd0)), smoothstep(wd1.mul(.45), wd1.mul(.1), e1).mul(step(.05, wd1))).mul(smoothstep(.3, .7, heat)), rimD = max(smoothstep(wd0.mul(3).add(.16), wd0, e0), smoothstep(wd1.mul(2).add(.14), wd1, e1)).mul(.8).add(n3.sub(.3).mul(.5)).clamp(0, 1), pulse = sin(T.mul(2.4).add(w1.mul(9))).mul(.12).add(.95);
+        rgb.assign(mix(vec3(.62, .012, .003), mix(vec3(1.7, .3, .012), vec3(.42, .012, .004), cool), smoothstep(.2, .7, crack)).mul(crack).mul(smoothstep(1, .66, t)).add(vec3(1, .72, .24).mul(2).mul(heart).mul(cool.oneMinus())).add(vec3(.075, .064, .067).mul(max(c0, c1)).mul(smoothstep(.5, .85, t))).mul(pulse).mul(shape).mul(env).add(vec3(.02, .012, .014).mul(shape))); const gone = worn(t, n3.mul(.6).add(w2.mul(.4)), J.D.div(S.x)); rgb.mulAssign(gone); al.assign(shape.mul(max(rimD, jt).mul(.4).add(.5)).mul(env).mul(gone));
       })
-      .ElseIf(type.lessThan(8.5), () => { // glacial sheet: torn fractures from the impact, a crystal-cut rim that creeps over the cobbles, melts from the middle out
-        const W = p.mul(vec2(S.x, S.y)), w = nz(W.mul(.07).add(seed)).r, jag = nz(W.mul(.2).add(seed)).g, n3 = nz(W.mul(.5).sub(seed)).r, n4 = nz(W.mul(1.15).add(seed)).g, pres = nz(W.mul(.15).add(.7).sub(seed)).r, wq = vec2(w.sub(.5), jag.sub(.5)).mul(2.6).add(vec2(jag.sub(.5), n3.sub(.5)).mul(1.2));
-        const big = S.x.mul(.3).min(1), e0 = abs(sin(ang.mul(3.5).add(E.x).add(w.sub(.5).mul(2.2)).add(jag.sub(.5).mul(2.4)).add(n3.sub(.5).mul(1.1)))).mul(r).mul(S.x).mul(.286), e1 = vor(W.mul(.72).add(seed.mul(41)).add(wq)), e2 = vor(W.mul(2.1).add(seed.mul(17)).add(wq.mul(1.6))), cut = vor(W.mul(3.4).add(wq));
-        const lim = t.oneMinus().pow(14).oneMinus().mul(float(.5).add(w.sub(.5).mul(.42)).add(jag.sub(.5).mul(.32)).add(n3.sub(.5).mul(.2)).add(cut.mul(.14)).add(smoothstep(.55, 0, e0).mul(.15))), d = lim.sub(r).sub(smoothstep(.72, 1, r).mul(.45)), melt = smoothstep(.45, 1, t), eaten = smoothstep(melt.mul(1.25).sub(.06), melt.mul(1.25), r.mul(.5).add(jag.mul(.45)).add(n3.mul(.25)).add(.02)), body = smoothstep(0, .012, d).mul(mix(float(1), eaten, step(.45, t)));
-        const wd0 = r.oneMinus().max(0).pow(1.3).mul(pres.sub(.22).max(0)).mul(.3).mul(big), wd1 = jag.mul(.6).add(w.mul(.4)).sub(.42).max(0).mul(.55).mul(r.mul(-.7).add(1).max(0)), c0 = smoothstep(wd0, wd0.mul(.45), e0).mul(step(.004, wd0)), c1 = smoothstep(wd1, wd1.mul(.45), e1).mul(step(.008, wd1)), hair = smoothstep(.035, .008, e2).mul(smoothstep(.46, .62, pres.mul(.6).add(n3.mul(.4)))), deep = smoothstep(.3, 0, min(e0, e1));
-        const rim = smoothstep(.13, 0, d), feather = smoothstep(.42, .72, n4.mul(.6).add(n3.mul(.4)).add(rim.mul(.22))), cell = nz(floor(W.mul(11)).div(97)).a, spark = step(.965, cell).mul(sin(T.mul(4).add(cell.mul(900))).mul(.5).add(.5).pow(3));
-        const pale = mix(col, vec3(.84, .97, 1), .74), ice = mix(vec3(.004, .035, .06), col.mul(.26), smoothstep(.3, .75, w.mul(.5).add(n3.mul(.5)))).mul(deep.mul(-.45).add(1));
-        rgb.assign(ice.add(col.mul(smoothstep(.05, .5, e2)).mul(.05)).add(pale.mul(max(c0, c1.mul(.8)))).add(pale.mul(hair).mul(.32)).add(pale.mul(feather).mul(rim.mul(.4).add(.1))).add(spark.mul(1.8)).mul(body)); al.assign(body.mul(float(.5).add(feather.mul(.2)).add(deep.mul(.2)).add(max(c0, c1).mul(.1))));
+      .ElseIf(type.lessThan(8.5), () => { /* a skin of clear ice. Its cracks, clouds and glints belong to the ground and not to the mark, so two that touch are one sheet; only the outline and the blow that made it are its own */
+        const Q = b0w, dir = p.div(r.max(.001)), a1 = nz(Q.mul(.045)).toVar(), a2 = nz(Q.mul(.17).add(a1.rg.mul(.3))).toVar(), a3 = nz(Q.mul(.62).add(a2.rg.mul(.22))).toVar(), wq = a1.rg.sub(.5).mul(1.5).add(a2.gb.sub(.5).mul(.7)).add(a3.rg.sub(.5).mul(.22));
+        /* the outline: tongues that run out between the stones, edged with needles of rime. No two seeds agree */
+        const nd = nz(dir.mul(1.25).add(r.mul(.05)).add(seed.mul(11))).b.sub(.5), nd2 = nz(dir.mul(3.1).add(r.mul(.09)).sub(seed.mul(13))).r.sub(.5), needle = smoothstep(.16, 0, abs(nd)).mul(.6).add(smoothstep(.14, 0, abs(nd2)).mul(.4)).toVar();
+        const lim = float(.64).add(nz(Q.mul(.115).add(.37)).g.sub(.5).mul(.8)).add(a2.r.sub(.5).mul(.5)).add(a3.g.sub(.5).mul(.2)).clamp(.3, .9), J = join(Q, r.mul(S.x), t.oneMinus().pow(14).oneMinus().mul(smoothstep(.6, 1, t).mul(-.3).add(1)).mul(S.x), lim), d = J.D, reach = needle.mul(needle).mul(.12), rime = smoothstep(reach.negate(), reach.negate().mul(.35).add(.035), d).mul(smoothstep(1, .9, r)), melt = smoothstep(.45, 1, t), eaten = smoothstep(melt.mul(1.25).sub(.1), melt.mul(1.25), a2.r.mul(.62).add(a3.b.mul(.36)).add(.03)), live = mix(float(1), eaten, step(.45, t)).mul(smoothstep(1, .9, t)).mul(J.w), sheet = smoothstep(-.015, .07, d);
+        /* what lies in it: long plates, a finer craze only where the ice is strained, clouds of air */
+        const e1 = vor(Q.mul(.47).add(wq)).toVar(), e2 = vor(Q.mul(1.55).add(wq.mul(1.5))).toVar(), strain = smoothstep(.46, .64, a2.b).toVar(), w1 = a2.r.sub(.34).max(0).mul(.12).add(.006), c1 = smoothstep(w1, w1.mul(.25), e1).mul(smoothstep(.36, .5, a2.r)), c2 = smoothstep(.034, .006, e2).mul(strain).mul(.5), under = smoothstep(.2, 0, e1).mul(smoothstep(.36, .5, a2.r));
+        /* the blow itself, on some of them: three to five torn rays that die before they reach the edge, from a point a little off the middle */
+        const ct = p.sub(vec2(seed.mul(17).sin(), seed.mul(29).cos()).mul(.16)), cr = length(ct), rays = floor(fract(seed.mul(7)).mul(3)).add(3), ca = atan(ct.y, ct.x).mul(rays.mul(.5)).add(seed.mul(20)).add(a2.r.sub(.5).mul(3.6)).add(a3.g.sub(.5).mul(1.5)), er = abs(sin(ca)).mul(cr).mul(S.x).mul(.5), wr = float(.5).sub(cr).max(0).mul(.055).mul(S.x.min(2.4)), c0 = smoothstep(wr, wr.mul(.3), er).mul(step(.004, wr)).mul(step(.45, fract(seed.mul(3.7)))).mul(smoothstep(1.1, 1.7, S.x)).mul(smoothstep(.38, .5, a3.b));
+        const crack = max(c0.mul(.85), max(c1.mul(.8), c2)).mul(sheet), cloud = smoothstep(.5, .78, a2.g.mul(.6).add(a3.r.mul(.4))), n = normalize(vec3(a3.r.sub(.5).mul(.34).add(a2.g.sub(.5).mul(.3)), 1, a3.g.sub(.5).mul(.34).add(a2.r.sub(.5).mul(.3)))), sheen = dot(n, normalize(vec3(-.06, 1, .1))).max(0).pow(2600), jt = jointAt(Q), cell = nz(floor(Q.mul(11)).div(97)).a, spark = step(.972, cell).mul(sin(T.mul(3).add(cell.mul(900))).mul(.5).add(.5).pow(4));
+        const pale = mix(col, vec3(.8, .95, 1), .72), deepc = mix(vec3(.004, .03, .062), mix(vec3(.006, .05, .095), col.mul(.17), .5), a1.b.mul(.55).add(a2.r.mul(.45))).mul(under.mul(-.4).add(1)), edge = smoothstep(.2, .0, d).mul(a3.b.mul(.8).add(.2)).mul(needle.mul(.5).add(.5));
+        rgb.assign(deepc.mul(jt.mul(-.6).add(1)).mul(sheet).add(pale.mul(cloud).mul(.045).mul(sheet)).add(pale.mul(crack).mul(.46)).add(pale.mul(edge).mul(rime).mul(.36)).add(vec3(.75, .95, 1).mul(sheen).mul(sheet).mul(.3)).add(spark.mul(sheet).mul(1.3)).mul(live)); al.assign(max(sheet.mul(float(.5).add(jt.mul(.24)).add(cloud.mul(.16)).add(under.mul(.16)).add(crack.mul(.2))), rime.mul(edge).mul(.42)).mul(live));
       })
       .ElseIf(type.lessThan(9.5), () => {
-        const env = t.oneMinus(), fl = floor(T.mul(22)), n = nz(vec2(r.mul(.55), seed.add(fl.mul(.137)))).r.sub(.5), q = ang.add(n.mul(3.4)).add(seed.mul(6));
-        const sp = abs(fract(q.div(TAU).mul(7)).sub(.5)).mul(r).mul(.9), k = float(.012).div(sp.add(.012)).mul(smoothstep(1, .55, r.div(smoothstep(0, .2, t).max(.1))));
+        const env = t.oneMinus(), fl = floor(T.mul(22)), n = nz(vec2(r.mul(.55), seed.add(fl.mul(.137)))).r.sub(.5), bent = nz(b0w.mul(.21).add(fl.mul(.031))).g.sub(.5), arms = floor(fract(seed.mul(7)).mul(5)).add(4), q = ang.add(n.mul(2.6)).add(bent.mul(2.4)).add(seed.mul(19)), idA = floor(q.div(TAU).mul(arms)), long = nz(vec2(mod(idA, arms).mul(.137), seed)).b.mul(1.1).add(.35);
+        const sp = abs(fract(q.div(TAU).mul(arms)).sub(.5)).mul(r).mul(float(6.3).div(arms)), k = float(.012).div(sp.add(.012)).mul(smoothstep(1, .55, r.div(smoothstep(0, .2, t).max(.1)).div(long.min(1))));
         rgb.assign(col.mul(k.mul(k).mul(2.6)).mul(env)); al.assign(k.mul(k).mul(.4).mul(env).add(exp(r.mul(r).mul(-5)).mul(.35).mul(env)));
       })
       .ElseIf(type.lessThan(10.5), () => {
-        const q = abs(fract(ang.div(TAU).mul(4).add(T.mul(.12))).sub(.5)), k = line(r.sub(.8), float(.05), aa).mul(step(.14, q)).add(fill(r.sub(.13), aa));
-        rgb.assign(col.mul(k.mul(1.05))); al.assign(k.mul(.6));
+        // the mark of the pointer, measured in metres and drawn from distances alone, so it is equally sharp at any size: two hairlines, four chevrons that point inwards, a cut stone in the middle.
+        // E.x: how far it is drawn together (0..1), seed: how brightly it flares
+        const px = aa.div(1.25).mul(S.x).toVar(), w = r.mul(S.x).toVar(), hair = (d, h) => smoothstep(px.mul(.5).add(max(px.mul(.55), h)), max(px.mul(.55), h).sub(px.mul(.5)).max(0), abs(d)), pull = mix(float(1), float(.82), E.x);
+        const lines = hair(w.sub(.55), .0065).add(hair(w.sub(.505), .003).mul(.6)).toVar(), q = rot(p, T.mul(.45)).mul(S.x), fold = vec2(max(abs(q.x), abs(q.y)), min(abs(q.x), abs(q.y))).toVar(), tip = pull.mul(.3);
+        const wing = seg2(fold, vec2(tip, 0), vec2(tip.add(.085), .068)).sub(fold.x.sub(tip).mul(-.09).add(.0125).max(.003)), chev = smoothstep(px.mul(.6), px.mul(-.6), wing).toVar();
+        const D = p.mul(S.x), stone = abs(D.x).add(abs(D.y)).sub(E.x.mul(.016).add(.07)), gem = smoothstep(px.mul(.8), px.mul(-.8), stone).toVar(), facet = mix(mix(float(.5), float(.85), step(0, D.x)), mix(float(.8), float(1.5), step(0, D.x.negate())), step(D.y, 0)), spark = smoothstep(.026, .008, abs(D.x).add(abs(D.y)));
+        const gold = vec3(1, .88, .6), power = seed.mul(1.1).add(1), halo = exp(w.sub(.52).mul(9).pow(2).negate()).mul(.6).add(exp(w.mul(w).mul(-7))).mul(.35).mul(smoothstep(1, .8, r));
+        rgb.assign(mix(col, gold, .45).mul(lines).mul(1.35).add(gold.mul(chev).mul(1.7)).add(mix(col, vec3(1), .35).mul(facet).mul(gem).mul(1.5)).add(vec3(1.2).mul(spark)).mul(power).add(col.mul(halo).mul(power))); al.assign(max(max(lines.mul(.6), chev.mul(.85)), gem.mul(.95)).add(smoothstep(.1, 0, abs(w.sub(.53))).mul(.07)).min(1));
+      })
+      .ElseIf(type.greaterThan(17.5), () => { /* blood: thrown, not stamped. A crooked little pool, streaks drawn out along the blow that swell to a drop at the far end, small drops flung past them; it runs down into the joints and shines while it is wet. E.x: 1 on snow */
+        const h = k => fract(seed.mul(k).add(seed.mul(k * 1.7).sin().mul(3))), n1 = nz(b0w.mul(.16)).toVar(), n2 = nz(b0w.mul(.62)).toVar(), n3 = nz(b0w.mul(1.9)).toVar(), jt = jointAt(b0w).mul(E.x.oneMinus()).toVar(), warp = n1.rg.sub(.5).mul(.34).add(n2.gb.sub(.5).mul(.2)).add(n3.rb.sub(.5).mul(.05)), bend = h(9.7).sub(.5).mul(.5), q0 = p.add(vec2(.3, 0)), q = q0.add(warp).add(vec2(0, q0.x.mul(q0.x).mul(bend))).toVar(), wet = smoothstep(.8, .1, t), grow = smoothstep(0, .03, t).mul(.45).add(.55);
+        const J = join(b0w, length(q0).mul(S.x), S.x.mul(grow), n1.g.sub(.5).mul(.3).add(n2.g.sub(.5).mul(.3)).add(.24), true), D = max(J.D.div(S.x), float(.25).add(n2.g.sub(.5).mul(.3)).mul(grow).sub(length(q.mul(vec2(mix(.6, 1, h(3.1)), mix(1.5, 1, h(3.1))))))).toVar();
+        for (let i = 0; i < 5; i++) { const a = h(11.3 + i * 5.9).sub(.5).mul(i < 2 ? .5 : 1.5), len = mix(.35, 1.12, h(17.1 + i * 3.7)).mul(grow), on = step(h(41.7), 1.05 - i * .17), ca = cos(a), sa = sin(a), u = q.x.mul(ca).add(q.y.mul(sa)), v = q.y.mul(ca).sub(q.x.mul(sa)).add(n2.r.sub(.5).mul(.09)), k = u.div(len).clamp(0, 1), w = mix(.095, .02, smoothstep(0, .6, k)).add(smoothstep(.7, 1, k).mul(h(23.9 + i * 2.3).mul(.05).add(.02))).mul(smoothstep(.3, .48, n3.g.add(k.oneMinus().mul(.3)))); D.assign(max(D, w.sub(length(vec2(u.sub(k.mul(len)).mul(.55), v))).mul(on).sub(on.oneMinus()))); }
+        /* drops thrown past it, each drawn out the way it flew */
+        const pol = vec2(length(q).mul(3.4), atan(q.y, q.x).mul(3.1)).add(seed.mul(40)), id = floor(pol), hh = fract(sin(vec2(dot(id, vec2(127.1, 311.7)), dot(id, vec2(269.5, 183.3)))).mul(4375.85)), dl = fract(pol).sub(.5).sub(hh.sub(.5).mul(.5)), way = smoothstep(-.25, .8, q.x.div(length(q).max(.05))), dot0 = hh.x.mul(hh.x).mul(.2).add(.02).mul(way.mul(.9).add(.1)).sub(length(vec2(dl.x.mul(mix(1, .42, way)), dl.y.mul(length(q).add(.25))))).mul(.22); D.assign(max(D, dot0.sub(step(hh.y, .42)).sub(step(length(q), .2))));
+        const d = D.add(jt.mul(smoothstep(-.1, .04, D)).mul(.045)).add(n3.g.sub(.5).mul(.016)).toVar(), soft = mix(aa.mul(1.2), float(.05), E.x), on = smoothstep(soft.mul(-.5), soft.mul(.5), d).mul(smoothstep(1, .93, max(abs(p.x), abs(p.y)))).mul(J.w).mul(worn(t, n3.r.mul(.6).add(n2.b.mul(.4)), d.mul(2))).toVar(), thick = max(smoothstep(0, .1, d), jt.mul(.9)).toVar(), lip = smoothstep(.035, .004, d).mul(on);
+        /* the wet skin: flat as a mirror where it lies deep, drawn up at the lip; it holds lamps, spells, the moon and a pale strip of sky */
+        const Nb = normalize(vec3(n2.g.sub(.5).mul(.36).add(n3.b.sub(.5).mul(.2)).sub(q.x.mul(lip).mul(1.4)), 1, n1.r.sub(.5).mul(.36).add(n3.g.sub(.5).mul(.2)).sub(q.y.mul(lip).mul(1.4)))), Wp = vec3(b0w.x, e0y, b0w.y), ls = U.spark.xyz.sub(Wp), ll = length(ls).max(.05), Hs = normalize(ls.div(ll).add(U.view)), Hm = normalize(normalize(vec3(-.62, 1, .42)).add(U.view)), R = Nb.mul(dot(Nb, U.view).mul(2)).sub(U.view), hs = max(dot(Nb, Hs), 0), hm = max(dot(Nb, Hm), 0);
+        const shine = U.sparkC.mul(pow(hs, 260).mul(5).add(pow(hs, 16).mul(.16))).mul(smoothstep(U.spark.w, .5, ll)).add(vec3(1, .8, .62).mul(pow(hm, 420).mul(3.2).add(pow(hm, 60).mul(.2)))).add(mix(vec3(.05, .045, .1), vec3(.2, .2, .32), smoothstep(-.75, -.45, R.z)).mul(smoothstep(.45, .7, n2.b.mul(.5).add(n1.b.mul(.5)))).mul(.42));
+        const body = mix(col.mul(1.8), col.mul(.42), thick); rgb.assign(body.mul(wet.mul(.45).add(.55)).add(shine.mul(wet).mul(thick.mul(.75).add(.25)).mul(E.x.mul(-.6).add(1))).mul(on)); al.assign(on.mul(mix(float(.8), float(.97), thick)));
+        /* warm on snow: it melts itself a pit, dark and glassy down the side, with a glittering wet rim */
+        const pit = smoothstep(-.17, .02, d.add(n3.r.sub(.5).mul(.07))).mul(E.x).mul(smoothstep(0, .1, t)).mul(smoothstep(1, .85, t)).mul(on.oneMinus()).mul(smoothstep(1, .8, max(abs(p.x), abs(p.y)))), deep = smoothstep(-.1, .0, d), gl = step(.95, nz(floor(b0w.mul(14)).div(97)).a).mul(1.2).add(pow(hm, 40).mul(.7)); rgb.addAssign(mix(vec3(.12, .25, .36), vec3(.05, .012, .024), deep).add(vec3(.8, .95, 1).mul(gl).mul(deep.oneMinus())).mul(pit).mul(.85)); al.assign(max(al, pit.mul(mix(float(.55), float(.9), deep))));
+      })
+      .ElseIf(type.greaterThan(15.5), () => { // from the boots to the mark: small beads that wander outward, brighter towards the end; E.x is how far along the line this piece begins
+        const u = p.x.mul(.5).add(.5).mul(S.x.mul(2)), c0 = fract(u.add(E.x).sub(T.mul(1.6)).mul(2.6)).sub(.5).div(2.6), d = length(vec2(c0, p.y.mul(S.y))).sub(.036), a3 = max(ay.mul(S.y), .002).mul(1.2), k = smoothstep(a3, a3.negate(), d), edge = smoothstep(0, .1, u.add(E.x).sub(.5)), near = smoothstep(.05, .01, d);
+        rgb.assign(mix(col, vec3(1), .3).mul(k).mul(1.35).mul(edge)); al.assign(max(k.mul(.55), near.mul(.07)).mul(edge));
+      })
+      .ElseIf(type.greaterThan(14.5), () => { // whoever is held: four corners of a diamond under the feet, drawn together as the hold tightens (E.x)
+        const m = abs(p.x).add(abs(p.y)), o = E.x, side = abs(abs(p.x).sub(abs(p.y))), ad = max(ax.add(ay), .002), ln = (d, w) => smoothstep(ad.add(w), float(w).mul(.4), abs(d)), far = max(abs(p.x), abs(p.y)), beat = sin(T.mul(5)).mul(.012);
+        const frame = ln(m.sub(float(.86).add(beat)), .016).mul(smoothstep(.3, .36, side)), inner = ln(m.sub(.7), .006).mul(smoothstep(.2, .12, side)), fang = fill(m.sub(.86).add(side.sub(.86).abs().mul(1.4)).sub(.1), ad).mul(step(.6, far)), k = max(max(frame, inner.mul(.8)), fang).toVar(), dark = smoothstep(.1, .02, abs(m.sub(.86))).mul(smoothstep(.24, .36, side));
+        rgb.assign(mix(col, vec3(1), .5).mul(k).mul(1.9).mul(o)); al.assign(max(k.mul(.6), dark.mul(.07)).mul(o));
       })
       .ElseIf(type.greaterThan(12.5), () => { // where a falling rock will land: the true reach stands still, a burning ring closes on it, the middle fills up
         const R = float(.72), run = t.mul(t).mul(.35).add(t.mul(.65)), ring = mix(float(.97), R, run), dir = un, fl = nz(dir.mul(.42).add(seed).sub(dir.mul(T.mul(.5)))).r, fl2 = nz(dir.mul(1.1).add(seed).sub(dir.mul(T.mul(.9)))).g, open = smoothstep(0, .12, t), ln = (d, w) => smoothstep(aa.mul(1.3).add(w), float(w).mul(.4), abs(d));
@@ -198,7 +268,7 @@ export function groundMaterial() {
 /* ---------- SPRITES: projectiles, bolts, crystals, smoke ---------- */
 export const S = { GLOW: 0, FIRE: 1, FLAKE: 2, ORB: 3, BOLT: 4, STAR: 5, SMOKE: 6, SLASH: 7, VOLT: 8, SPIKE: 9, FLAME: 10, THORN: 11, BOOM: 12, HOLE: 13, BEAM: 14, SEEK: 15, IMPLODE: 16 };
 export function spriteMaterial() {
-  const m = new THREE.MeshBasicNodeMaterial({ ...PREMULT, side: THREE.DoubleSide });
+  const m = new THREE.MeshBasicNodeMaterial({ ...SPELL, side: THREE.DoubleSide });
   const a = attribute('i0', 'vec4'), b = attribute('i1', 'vec4'), c = attribute('i2', 'vec4'), e = attribute('i3', 'vec4');
   const P0 = positionGeometry.xy, side = normalize(cross(U.view, b.xyz.add(vec3(1e-4, 0, 0))));
   const at = a.xyz.add(b.xyz.mul(P0.x)).add(side.mul(a.w).mul(P0.y)).add(U.view.mul(.35)), W0 = varying(at), root = varying(a.xyz); m.positionNode = at;
@@ -327,14 +397,16 @@ const partAttr = () => [attribute('i0', 'vec4'), attribute('i1', 'vec4'), attrib
 const partPos = (a, b, d, age) => { const k = d.z.max(.01), s = float(1).sub(exp(age.mul(k).negate())).div(k); return vec3(a.x.add(b.x.mul(s)), flight(a.xyz, b.xyz, age, d.x, d.y), a.z.add(b.z.mul(s))); };
 
 export function emberMaterial() {
-  const m = new THREE.MeshBasicNodeMaterial({ ...PREMULT, side: THREE.DoubleSide }), [a, b, c, d] = partAttr();
+  const m = new THREE.MeshBasicNodeMaterial({ ...SPELL, side: THREE.DoubleSide }), [a, b, c, d] = partAttr();
   const age = U.time.sub(a.w), k = age.div(b.w), live = step(0, age).mul(step(k, 1));
   const pos = partPos(a, b, d, age), prev = partPos(a, b, d, max(age.sub(.035), 0)), dir = pos.sub(prev).add(vec3(1e-4, 0, 0)), len = length(dir), ax = dir.div(len);
   const side = normalize(cross(U.view, ax)), sz = c.w.mul(k.oneMinus().pow(.6)).mul(live);
-  const speed = len.div(.035), pace = speed.mul(1.1).clamp(1, 13), fast = smoothstep(1, 3.2, pace); // length = size x speed, down to a round dot when it has all but stopped
-  m.positionNode = pos.add(ax.mul(positionGeometry.x).mul(sz).mul(pace)).add(side.mul(positionGeometry.y).mul(sz).mul(mix(float(1), float(.42), fast))).add(U.view.mul(.2));
-  const P = varying(positionGeometry.xy), C = varying(c.rgb), K = varying(k), Q = varying(fast);
-  m.colorNode = Fn(() => { const dot2 = P.x.mul(P.x).add(P.y.mul(P.y)), spot = exp(dot2.mul(-7)).sub(.0009).max(0), along = smoothstep(-1, .55, P.x).mul(smoothstep(1, .62, P.x)), y = abs(P.y).div(along.mul(.9).add(.1)), r = y.min(1), g = mix(spot, exp(y.mul(y).mul(-4)).sub(.018).max(0).mul(along), Q); return vec4(mix(C, vec3(1), mix(smoothstep(.12, 0, dot2), smoothstep(.55, 0, r).mul(along), Q).mul(.75)).mul(g).mul(K.oneMinus().mul(1.6).add(.5)), g.mul(.3)); })();
+  const kind = d.w, mote = step(.5, kind), speed = len.div(.035), pace = mix(speed.mul(1.35).clamp(1.5, 13), float(1), mote), fast = smoothstep(.9, 2.4, pace).mul(mote.oneMinus()), flat = normalize(cross(U.view, vec3(0, 1, 0))), rise = cross(flat, U.view), sw = a.w.mul(37).add(age.mul(b.w.mul(3).add(1).fract().sub(.5).mul(3))), ex = mix(ax, flat.mul(cos(sw)).add(rise.mul(sin(sw))), mote), ey = mix(side, rise.mul(cos(sw)).sub(flat.mul(sin(sw))), mote); // length = size x speed, down to a round dot when it has all but stopped
+  m.positionNode = pos.add(ex.mul(positionGeometry.x).mul(sz).mul(pace)).add(ey.mul(positionGeometry.y).mul(sz).mul(mix(float(1), float(.42), fast))).add(U.view.mul(.2));
+  const P = varying(positionGeometry.xy), C = varying(c.rgb), K = varying(k), Q = varying(vec2(fast, kind));
+  m.colorNode = Fn(() => { const kd = Q.y, an = atan(P.y, P.x), rr = length(P), six = abs(mod(an.add(Math.PI / 6), Math.PI / 3).sub(Math.PI / 6)), F = vec2(cos(six).mul(rr), sin(six).mul(rr)), barb = abs(F.y.sub(F.x.sub(.42).max(0).mul(.9))).add(step(F.x, .42).mul(9)).add(step(.66, F.x).mul(9)), barb2 = abs(F.y.sub(F.x.sub(.2).max(0).mul(.9))).add(step(F.x, .2).mul(9)).add(step(.38, F.x).mul(9)), flake = max(smoothstep(.075, .02, F.y).mul(smoothstep(.96, .8, rr)), max(smoothstep(.08, .02, barb), smoothstep(.07, .02, barb2))).add(exp(rr.mul(rr).mul(-9)).mul(.2)); // six arms with barbs
+    const star = exp(abs(P.x.mul(P.y)).mul(-60)).mul(rr.oneMinus().max(0).pow(1.7)).add(exp(rr.mul(rr).mul(-40))), ash = smoothstep(.06, -.02, abs(P.x.add(P.y.mul(.35))).add(abs(P.y).mul(1.5)).sub(.62).add(sin(an.mul(5).add(kd)).mul(.12))), life = smoothstep(0, .12, K).mul(smoothstep(1, .6, K));
+    const mote = vec4(select(kd.greaterThan(2.5), C.mul(ash), mix(C, vec3(1), .35).mul(select(kd.greaterThan(1.5), star, flake))), select(kd.greaterThan(2.5), ash.mul(.85), select(kd.greaterThan(1.5), float(0), flake.mul(.3)))).mul(life); const dot2 = P.x.mul(P.x).add(P.y.mul(P.y)), spot = exp(dot2.mul(-7)).sub(.0009).max(0), along = smoothstep(-1, .55, P.x).mul(smoothstep(1, .62, P.x)), y = abs(P.y).div(along.mul(.9).add(.1)), r = y.min(1), g = mix(spot, exp(y.mul(y).mul(-4)).sub(.018).max(0).mul(along), Q.x); return mix(vec4(mix(C, vec3(1), mix(smoothstep(.12, 0, dot2), smoothstep(.55, 0, r).mul(along), Q.x).mul(.75)).mul(g).mul(K.oneMinus().mul(1.6).add(.5)), g.mul(.3)), mote, step(.5, kd)); })();
   return m;
 }
 export function shardMaterial() {
@@ -347,7 +419,7 @@ export function shardMaterial() {
   return m;
 }
 export function ribbonMaterial() {
-  const m = new THREE.MeshBasicNodeMaterial({ ...PREMULT, side: THREE.DoubleSide }), c = attribute('tint', 'vec4'), s = attribute('edge', 'float');
+  const m = new THREE.MeshBasicNodeMaterial({ ...SPELL, side: THREE.DoubleSide }), c = attribute('tint', 'vec4'), s = attribute('edge', 'float');
   const wd = attribute('wid', 'float'), C = varying(c), E = varying(s.mul(wd)).div(varying(wd).max(1e-4)); // divided per pixel, so tapering segments cannot kink the pattern into beads
   // tint.w carries the life along the trail plus the kind: 0 light, 2 frost mist, 4 liquid fire, 6 light with a corkscrew filament, 8 charcoal smoke lit from its head
   m.colorNode = Fn(() => {
@@ -358,9 +430,12 @@ export function ribbonMaterial() {
     const light = C.rgb.mul(str.mul(.75).add(.16)).add(mix(C.rgb, vec3(1), .6).mul(vein).mul(1.2)).mul(k);
     const cph = life.mul(13).add(T.mul(15)), cork = smoothstep(.2, .02, abs(E.sub(sin(cph).mul(.62).mul(back.mul(.5).add(.5))))).mul(cos(cph).mul(.4).add(.6)).mul(ends).mul(arc); // a filament wound round the trail
     const heat = eat.mul(.35).add(str.mul(.35)).add(vein.mul(.6)).add(life.mul(.12)), lava = mix(mix(vec3(.5, .012, .002), vec3(1.25, .2, .008), smoothstep(.3, .62, heat)), vec3(1, .7, .22).mul(1.7), smoothstep(.72, 1.05, heat)).mul(k);
+    /* a wake of fire: feathered to nothing at both sides, bitten into tongues, crimson and then soot towards its point */
+    const fine = nz(vec2(life.mul(1.9).sub(T.mul(2.5)).add(w1.mul(.2)), y.mul(.62).add(w2.mul(.3)))).g, feather = float(1).sub(abs(E).min(1).pow(1.5)), tongue = smoothstep(back.mul(.3).add(.2), back.mul(.3).add(.52), feather.mul(fine.mul(1.15).add(n.mul(.45)))).mul(feather.sqrt()).mul(smoothstep(0, .2, life));
+    const wake = mix(vec3(.035, .012, .01), mix(lava.add(vec3(1.5, .5, .04).mul(smoothstep(.55, 1, life)).mul(feather).mul(.5)), vec3(.75, .03, .003).mul(k.add(.15)), smoothstep(.62, .25, life)), smoothstep(.06, .3, life.add(fine.sub(.5).mul(.3)))).mul(tongue);
     const c1 = nz(vec2(life.mul(.5).sub(T.mul(.55)).add(w2.mul(.2)), y.mul(.3).add(.1))).r, c2 = nz(vec2(life.mul(1.3).sub(T.mul(.95)), y.mul(.62).add(w1.mul(.3)))).g, body = smoothstep(back.mul(.42).add(.24), back.mul(.42).add(.62), c1.mul(.62).add(c2.mul(.38)).mul(smoothstep(0, .75, e).mul(.55).add(.6))).mul(guard).mul(smoothstep(0, .3, life)).mul(smoothstep(1, .9, life)), fog = mix(C.rgb.mul(.3), vec3(.42, .72, .8), body.mul(c2)).mul(body);
     const coal = mix(vec3(.018, .013, .017), vec3(.075, .058, .066), c2).add(vec3(1, .17, .015).mul(life.pow(5)).mul(c1).mul(1.6)).mul(body);
-    return vec4(mix(mix(mix(light, lava, fire), fog, mist), coal, ash).add(mix(C.rgb, vec3(1), .65).mul(cork).mul(.7)), mix(k.mul(mix(float(.1), float(.5), fire)), body.mul(.34), mist).mul(ash.oneMinus()).add(body.mul(.86).mul(ash)));
+    return vec4(mix(mix(mix(light, wake, fire), fog, mist), coal, ash).add(mix(C.rgb, vec3(1), .65).mul(cork).mul(.7)), mix(mix(k.mul(.1), tongue.mul(.66), fire), body.mul(.34), mist).mul(ash.oneMinus()).add(body.mul(.86).mul(ash)));
   })();
   return m;
 }

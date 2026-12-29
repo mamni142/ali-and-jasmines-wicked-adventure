@@ -2,17 +2,18 @@
 // One shader for all: noise scrolls along the surface and eats it away, white core, saturated body, dark frame.
 import * as THREE from 'three/webgpu';
 import { Fn, attribute, varying, uv, vec2, vec3, vec4, float, sin, cos, abs, mix, smoothstep, step, exp, max, min, pow, atan, normalize, positionGeometry } from 'three/tsl';
-import { U, nz, PREMULT } from './shaders.js';
-import { DISC, discGeometry, tubeGeometry, strandGeometry, discMaterial, columnMaterial, strandMaterial, muzzleMaterial } from './novas.js';
+import { U, nz, SPELL as PREMULT } from './shaders.js';
+import { keep } from './util.js';
+import { DISC, discGeometry, tubeGeometry, strandGeometry, discMaterial, wallGeometry, wallMaterial, columnMaterial, strandMaterial, muzzleMaterial } from './novas.js';
 
-export const F = { SLASH: 0, CROWN: 1, HELIX: 2, FIREWAVE: 3, FIREDISC: 4, ICEDISC: 5, VOLTDISC: 6, GALAXY: 7, PILLAR: 8, IONS: 9, STRANDS: 10, MUZZLE: 11, CONE: 12 };
+export const F = { SLASH: 0, CROWN: 1, HELIX: 2, FIREWAVE: 3, WALL: 4, ICEDISC: 5, VOLTDISC: 6, GALAXY: 7, PILLAR: 8, IONS: 9, STRANDS: 10, MUZZLE: 11, CONE: 12 };
 const grid = (nu, nv, f) => { const P = [], T = [], I = []; for (let i = 0; i <= nu; i++) for (let j = 0; j <= nv; j++) { P.push(...f(i / nu, j / nv)); T.push(i / nu, j / nv); } for (let i = 0; i < nu; i++) for (let j = 0; j < nv; j++) { const a = i * (nv + 1) + j, b = a + nv + 1; I.push(a, b, a + 1, b, b + 1, a + 1); } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(T, 2)); g.setIndex(I); return g; };
 const { PI } = Math, SHAPES = [
   () => grid(96, 8, (u, v) => { const a = (u - .5) * 3.5, w = Math.sin(PI * u ** 1.25) ** 1.15 + .004, r = 1 - (1 - v) * .3 * w; return [Math.cos(a) * r, Math.sin(v * PI) * .1 * w + (1 - v) * .07, Math.sin(a) * r]; }),
   () => grid(64, 8, (u, v) => { const a = u * 2 * PI, r = .5 + .5 * v ** .75; return [Math.cos(a) * r, v * v * .62 + v * .12, Math.sin(a) * r]; }),
   () => { const one = grid(48, 4, (u, v) => { const a = u * 1.25 * PI, w = Math.sin(PI * Math.min(1, u * .96 + .03)) ** .6, r = .95 - u ** .7 * .6 + (v - .5) * .1; return [Math.cos(a) * r, u * .95 + (v - .5) * .42 * w, Math.sin(a) * r]; }), P = [], T = [], I = [], p = one.attributes.position, t = one.attributes.uv; for (let k = 0; k < 3; k++) { const c = Math.cos(k * 2 * PI / 3), s = Math.sin(k * 2 * PI / 3), h = 1 - k * .16; for (let i = 0; i < p.count; i++) { P.push(p.getX(i) * c - p.getZ(i) * s, p.getY(i) * h, p.getX(i) * s + p.getZ(i) * c); T.push(t.getX(i) + k * 2, t.getY(i)); } for (const i of one.index.array) I.push(i + k * p.count); } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(T, 2)); g.setIndex(I); return g; },
   () => grid(168, 12, (u, v) => [Math.cos(u * 2 * PI), v, Math.sin(u * 2 * PI)]),
-  () => discGeometry(), () => discGeometry(24, 6), () => discGeometry(48, 8), () => discGeometry(24, 6), () => tubeGeometry(), () => tubeGeometry(36, 8), () => strandGeometry(), () => tubeGeometry(60, 7), () => tubeGeometry(30, 9)
+  () => wallGeometry(), () => discGeometry(24, 6), () => discGeometry(48, 8), () => discGeometry(24, 6), () => tubeGeometry(), () => tubeGeometry(36, 8), () => strandGeometry(), () => tubeGeometry(60, 7), () => tubeGeometry(30, 9)
 ];
 /** One continuous wall of fire sweeping outward. Everything is sampled on the circle itself, so no seam and no repeated tongue.
  *  v = 0 is the leading edge on the ground; roll 0 stands up as a wall, roll 1 lies down as the burning carpet behind it. */
@@ -37,7 +38,7 @@ function fireWave() {
   return m;
 }
 function material(kind) {
-  if (kind === F.FIREWAVE) return fireWave(); if (kind >= F.FIREDISC && kind <= F.GALAXY) return discMaterial(kind - F.FIREDISC + DISC.FIRE); if (kind === F.PILLAR || kind === F.IONS) return columnMaterial(kind === F.IONS); if (kind === F.STRANDS) return strandMaterial(); if (kind === F.MUZZLE || kind === F.CONE) return muzzleMaterial(kind === F.CONE);
+  if (kind === F.FIREWAVE) return fireWave(); if (kind === F.WALL) return wallMaterial(); if (kind >= F.ICEDISC && kind <= F.GALAXY) return discMaterial(kind - F.ICEDISC + DISC.ICE); if (kind === F.PILLAR || kind === F.IONS) return columnMaterial(kind === F.IONS); if (kind === F.STRANDS) return strandMaterial(); if (kind === F.MUZZLE || kind === F.CONE) return muzzleMaterial(kind === F.CONE);
   const m = new THREE.MeshBasicNodeMaterial({ ...PREMULT, side: THREE.DoubleSide }), a = attribute('i0', 'vec4'), b = attribute('i1', 'vec4'), c = attribute('i2', 'vec4'), e = attribute('i3', 'vec4'), g = positionGeometry; // pos+size, yaw t seed height, colour alpha, roll spin
   const t = b.y, snap = float(1).sub(pow(float(2), t.mul(-11))), size = a.w.mul(snap.mul(.72).add(t.mul(.1)).add(.18)), yaw = b.x.add(e.y.mul(t)), cr = cos(e.x), sr = sin(e.x);
   const q0 = g.mul(vec3(size, size.mul(b.w), size)), q = vec3(q0.x, q0.y.mul(cr).sub(q0.z.mul(sr)), q0.z.mul(cr).add(q0.y.mul(sr))), cy = cos(yaw), sy = sin(yaw); m.positionNode = a.xyz.add(vec3(q.x.mul(cy).sub(q.z.mul(sy)), q.y, q.x.mul(sy).add(q.z.mul(cy))));
@@ -64,10 +65,10 @@ function material(kind) {
   return m;
 }
 export class Forms {
-  constructor(scene, instanced) { this.live = []; this.pool = SHAPES.map((s, i) => { const I = instanced(s(), 24), q = new THREE.Mesh(I.g, material(i)); q.frustumCulled = false; q.renderOrder = i >= F.FIREDISC && i <= F.GALAXY ? 3 : 4; scene.add(q); return { ...I, q }; }); }
+  constructor(scene, instanced) { this.live = []; this.pool = SHAPES.map((s, i) => { const I = instanced(s(), 24), q = new THREE.Mesh(I.g, material(i)); q.frustumCulled = false; q.renderOrder = i >= F.ICEDISC && i <= F.GALAXY ? 3 : 4; scene.add(q); return { ...I, q }; }); }
   add(type, x, y, z, size, dur, c, { yaw = 0, h = 1, roll = 0, spin = 0, a = 1 } = {}) { const f = { type, x, y, z, size, dur, c, yaw, h, roll, spin, a, t: 0, seed: Math.random() }; this.live.push(f); if (this.live.length > 48) this.live.shift(); return f; }
   update(dt) {
-    const n = this.n ||= []; n.length = 0; for (const _ of SHAPES) n.push(0); this.live = this.live.filter(f => (f.t += dt) < f.dur);
+    const n = this.n ||= []; n.length = 0; for (const _ of SHAPES) n.push(0); keep(this.live, f => (f.t += dt) < f.dur);
     for (const f of this.live) { const i = n[f.type]; if (i >= 24) continue; n[f.type]++; this.pool[f.type].a.set([f.x, f.y, f.z, f.size, f.yaw, f.t / f.dur, f.seed, f.h, f.c[0], f.c[1], f.c[2], f.a, f.roll, f.spin, f.dur, 0], i * 16); }
     this.pool.forEach((p, i) => { p.g.instanceCount = n[i]; p.q.visible = n[i] > 0; if (n[i]) p.buf.needsUpdate = true; });
   }

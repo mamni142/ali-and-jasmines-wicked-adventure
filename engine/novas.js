@@ -1,8 +1,8 @@
 // Signature attacks: swirling ground waves in polar space, twisted columns and light ribbons that give them height.
 // Every pattern samples noise at a point that has itself been wound round the centre, so nothing is straight and nothing has a seam.
 import * as THREE from 'three/webgpu';
-import { Fn, attribute, varying, vec2, vec3, vec4, float, sin, cos, abs, mix, smoothstep, step, exp, max, dot, cross, atan, length, normalize, floor, fract, positionGeometry } from 'three/tsl';
-import { U, nz, PREMULT, unveil } from './shaders.js';
+import { Fn, attribute, varying, vec2, vec3, vec4, float, sin, cos, abs, mix, smoothstep, step, exp, max, dot, cross, atan, length, normalize, floor, fract, positionGeometry, cameraPosition } from 'three/tsl';
+import { U, nz, SPELL as PREMULT, unveil } from './shaders.js';
 
 const TAU = 6.28318, inst = () => ['i0', 'i1', 'i2', 'i3'].map(k => attribute(k, 'vec4'));
 const wind = (p, a) => { const c = cos(a), s = sin(a); return vec2(p.x.mul(c).sub(p.y.mul(s)), p.x.mul(s).add(p.y.mul(c))); };
@@ -25,7 +25,7 @@ export function discMaterial(kind) {
   const swell = hump ? smoothstep(.3, .82, r0).mul(smoothstep(1, .86, r0)).mul(nz(wind(g.xz, r0.mul(3.5).sub(U.time.mul(6))).mul(.42).add(b.z.mul(7))).r.sub(.25).max(0)).mul(2.2 * hump).mul(b.w).mul(smoothstep(0, .12, t0)).mul(smoothstep(1, .35, t0)) : float(0);
   const off = varying(a.xz.sub(U.player.xz).add(g.xz.mul(a.w).mul(front0.mul(.82).add(.18)))); // calm eye round the wizard
   const span = kind === DISC.FIRE || kind === DISC.VOLT ? front0.mul(.82).add(.18) : float(1);
-  m.positionNode = a.xyz.add(vec3(g.x.mul(a.w).mul(span), swell, g.z.mul(a.w).mul(span)));
+  { const P = a.xyz.add(vec3(g.x.mul(a.w).mul(span), swell, g.z.mul(a.w).mul(span))); m.positionNode = P.add(normalize(cameraPosition.sub(P)).mul(U.bright.mul(.4))); } /* over the banks of trodden snow, not under them */
   const Q = varying(g.xz), D = varying(b), C = varying(c), R = varying(a.w), S = varying(e.z), Sp = varying(span);
   m.colorNode = Fn(() => {
     const wide = kind === DISC.ICE ? 1.15 : 1, p = Q.mul(wide).toVar(), r = length(p).toVar(), t = D.y, sd = D.z.mul(7), T = U.time, W = p.mul(R).mul(Sp).div(wide).toVar(), sec = t.mul(S);
@@ -61,6 +61,24 @@ export function discMaterial(kind) {
   return m;
 }
 
+/** One unbroken wall of fire running outwards: four skins one behind the other. x = round the ring 0..1, y = up, z = skin 0 (front) .. 1. */
+export function wallGeometry(nu = 132, nv = 11, ns = 4) { const P = [], I = []; for (let k = ns - 1; k >= 0; k--) { const o = P.length / 3; for (let i = 0; i <= nu; i++) for (let j = 0; j <= nv; j++) P.push(i / nu, j / nv, k / (ns - 1)); for (let i = 0; i < nu; i++) for (let j = 0; j < nv; j++) { const a = o + i * (nv + 1) + j, b = a + nv + 1; I.push(a, b, a + 1, b, b + 1, a + 1); } } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setIndex(I); return g; }
+export function wallMaterial() {
+  const m = new THREE.MeshBasicNodeMaterial({ ...PREMULT, side: THREE.DoubleSide }), [a, b, , e] = inst(), g = positionGeometry, T = U.time, t = b.y, v0 = g.y, k0 = g.z, sd0 = b.z.mul(7);
+  const run = t.oneMinus().pow(2.6).oneMinus(), n1 = nz(vec2(g.x.mul(5).add(k0.mul(.21)).add(T.mul(.12)), sd0.add(T.mul(.35)))).r, n2 = nz(vec2(g.x.mul(16).sub(k0.mul(.37)).sub(T.mul(.3)), sd0.sub(T.mul(.8)))).g; /* whole turns of the noise, so the ring has no seam */
+  const tall = smoothstep(.28, .72, n1).mul(1.05).add(n2.sub(.5).mul(1.25)).add(.38).max(.12).mul(b.w).mul(smoothstep(0, .16, t)).mul(smoothstep(1, .45, t).mul(.75).add(.25)).mul(k0.mul(-.3).add(1)), lean = v0.mul(v0).mul(.1).add(n2.sub(.5).mul(v0).mul(.22));
+  const rad = a.w.mul(run.mul(.84).add(.16)).mul(n1.sub(.5).mul(.2).add(1)).sub(k0.mul(a.w).mul(run.mul(.06).add(.03))).add(lean).max(.05), an = g.x.mul(TAU).add(v0.mul(.22)).add(run.mul(1.1)).add(k0.mul(.3)).add(b.x);
+  const at = a.xyz.add(vec3(cos(an).mul(rad), v0.mul(tall), sin(an).mul(rad))); m.positionNode = at; const G = varying(g), D = varying(b), W0 = varying(at), R0 = varying(rad);
+  m.colorNode = Fn(() => {
+    const x = G.x, v = G.y, s = G.z, sd = D.z.mul(7), t = D.y, tw = v.mul(.35).add(R0.mul(.12)).add(s.mul(.31)).sub(T.mul(.42)); /* the turbulence itself is wound round the middle */
+    const n1 = nz(vec2(x.mul(7).add(tw), v.mul(.24).sub(T.mul(.62)).add(sd))).toVar(), n2 = nz(vec2(x.mul(17).add(tw.mul(1.4)).add(n1.g.sub(.5).mul(.3)), v.mul(.52).sub(T.mul(1.15)).sub(sd))).toVar(), n3 = nz(vec2(x.mul(38).sub(tw).add(n2.r.sub(.5).mul(.3)), v.mul(1.1).sub(T.mul(1.9)))).r;
+    const n = smoothstep(.27, .73, n1.r.mul(.46).add(n2.g.mul(.34)).add(n3.mul(.2))), end = smoothstep(.42, 1, t), k = n.mul(1.25).sub(v.mul(.78)).sub(end.mul(v.mul(.35).add(.95))).sub(.1).toVar(), foot = smoothstep(0, .18, v), crest = smoothstep(1, .84, v);
+    const body = smoothstep(0, .13, k).mul(foot).mul(crest), soot = smoothstep(-.4, -.04, k).mul(smoothstep(.18, .5, v)).mul(crest).mul(smoothstep(1, .7, t)), heat = k.add(v.oneMinus().mul(.34)).add(n3.sub(.5).mul(.35)).sub(end.mul(.3)).sub(s.mul(.12)).sub(.15);
+    const tone = mix(mix(mix(vec3(.05, .01, .006), vec3(.85, .03, .001), smoothstep(.04, .22, heat)), vec3(1.9, .3, .008), smoothstep(.2, .5, heat)), vec3(3.4, 2, .5), smoothstep(.62, 1.02, heat));
+    return vec4(tone.mul(body).add(vec3(.012, .008, .009).mul(soot).mul(body.oneMinus())), max(body.mul(.8), soot.mul(.5))).mul(unveil(W0, W0));
+  })();
+  return m;
+}
 /** Fire funnel (volt = false) or a cylinder of ionised air (volt = true). */
 export function columnMaterial(volt) {
   const m = new THREE.MeshBasicNodeMaterial({ ...PREMULT, side: THREE.DoubleSide }), [a, b, , e] = inst(), g = positionGeometry, t = b.y, v0 = g.y, sd0 = b.z.mul(7), T = U.time;

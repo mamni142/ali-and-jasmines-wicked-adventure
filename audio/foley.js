@@ -1,0 +1,36 @@
+// Small true sounds: what a sole does on each kind of ground, coins, latches, leather, parchment, carved stone. `s` = the Sound.
+import { rand } from '../engine/util.js';
+
+/** Struck metal, glass or stone: a few uneven overtones that die one after the other. f: the lowest, P: [ratio, loudness, seconds]. */
+function struck(s, f, P, v, at = 0, wet = .4) { const c = s.ctx, t = c.currentTime + at, g = c.createGain(), k = v * (s.far ?? 1) * s.tired; g.gain.value = k; for (const [r, q, d] of P) { const o = c.createOscillator(), h = c.createGain(), F = f * r; if (F > 11000) continue; o.frequency.value = F; h.gain.setValueAtTime(0, t); h.gain.linearRampToValueAtTime(q, t + .0025); h.gain.exponentialRampToValueAtTime(.0004, t + d); o.connect(h).connect(g); o.start(t); o.stop(t + d + .02); } g.connect(s.sides[Math.random() * 4 | 0]); if (wet) { const w = c.createGain(); w.gain.value = wet; g.connect(w).connect(s.verb); } }
+const COIN = [[1, .8, .16], [1.34, 1, .24], [1.83, .55, .17], [2.61, .4, .1], [3.4, .18, .06]], STEEL = [[1, 1, .9], [2.76, .5, .5], [5.4, .25, .26], [8.93, .1, .12]], CRYSTAL = [[1, 1, 1.5], [2.002, .3, .9], [3.01, .22, .5], [4.6, .1, .24]], ROCK = [[1, 1, .09], [1.58, .7, .06], [2.4, .4, .04]];
+
+/** One sole put down. v: own steps 1, others less. */
+export function step(s, on, v = 1) {
+  if (!s.on || s.ctx.state !== 'running') return; const t = s.ctx.currentTime; if (t - (s.stepT || 0) < .09) return; s.stepT = t; s.foot = !s.foot; const p = rand(.9, 1.12) * (s.foot ? 1 : .94), k = v * rand(.8, 1.05), T = (a, b, d, q, o) => s.tone(a * p, b * p, d, q * k, o), H = (a, b, d, q, o) => s.hiss(a * p, b * p, d, q * k, o);
+  if (on === 'stone' || on === 'hall') { const w = on === 'hall' ? 1.5 : .22; T(168, 78, .055, .085, { wet: w * .6 }); H(1500, 800, .03, .085, { q: 1.3, a: .002, wet: w }); H(2900, 1700, .05, .022, { q: 1.1, at: .035, a: .012, wet: w }); struck(s, 620 * p, ROCK, .018 * k, 0, w); }
+  else if (on === 'wood') { T(182, 104, .09, .095, { wet: .3 }); T(392, 330, .05, .036, { type: 'triangle', wet: .3 }); H(760, 380, .045, .07, { q: 1.2, a: .003, wet: .25 }); if (Math.random() < .12) T(300, 352, .16, .012, { type: 'triangle', at: .05, a: .04, wet: .5 }); }
+  else if (on === 'leaves') { H(900, 500, .06, .04, { q: .9, a: .008, wet: .1 }); for (let i = 0; i < 4; i++) H(rand(2600, 4200), 1900, rand(.02, .045), .07, { q: 1.6, a: .002, at: i * rand(.012, .026), wet: .1 }); }
+  else if (on === 'earth') { T(120, 62, .06, .06, { wet: .08 }); H(620, 300, .07, .085, { q: .9, a: .006, wet: .08 }); H(2300, 1300, .05, .024, { q: 1.4, at: .02, a: .01, wet: .08 }); }
+  else { T(104, 58, .06, .04, { wet: .06 }); H(1900, 1050, .1, .042, { q: .8, a: .02, wet: .08 }); H(3900, 2600, .09, .016, { q: .9, a: .03, at: .02, wet: .08 }); }
+  if (v > .8 && Math.random() < .22) H(1100 * p, 700, .16, .014, { q: .7, a: .06, at: .05, wet: .1 }); /* the robe swings */
+}
+
+export const foley = (s, v) => {
+  const T = s.tone.bind(s), H = s.hiss.bind(s), p = rand(.95, 1.06), cloth = (at = 0, k = 1) => { H(1300 * p, 800, .13, .06 * k, { q: .7, a: .03, at, wet: .15 }); H(2700 * p, 1700, .1, .03 * k, { q: .9, a: .035, at: at + .07, wet: .15 }); }, leather = (at = 0) => { H(420 * p, 260, .1, .12, { q: 1.6, a: .01, at, wet: .15 }); T(210 * p, 262, .09, .03, { type: 'triangle', at: at + .05, a: .02, wet: .2 }); T(250 * p, 215, .08, .022, { type: 'triangle', at: at + .13, a: .02, wet: .2 }); H(1700 * p, 1000, .03, .06, { q: 2, at: at + .16, wet: .2 }); };
+  const brass = (m, at, d, k) => { const S = s.score, t = s.ctx.currentTime + at; S.brass(m, t, d, k, { side: [s.bus, s.bus, s.bus, s.bus, s.bus] }, s.verb, { a: .05, r: .5 }); }, harp = (m, at, k) => s.score.pluck('harp', m, s.ctx.currentTime + at, k, s.sides[Math.random() * 4 | 0], s.verb, .7, .7), sing = (m, at, d, k) => s.score.sing(m, s.ctx.currentTime + at, d, k, { side: [s.bus, s.bus, s.bus] }, s.verb);
+  return {
+    coin: () => { const n = 1 + (Math.random() * 2 | 0); for (let i = 0; i <= n; i++) struck(s, rand(2300, 3300) * p, COIN, .034 / (1 + i * .5), i * rand(.028, .05), .3); },
+    /* the bolt goes back, the lid groans up, and the light inside has a chord of its own */
+    chest: () => { H(2300, 1000, .025, .2, { q: 2, a: .001 }); struck(s, 760, STEEL, .05, .012, .3); H(1500, 700, .03, .16, { q: 2.4, at: .1 }); T(120 * p, 52, .16, .3, { at: .11, out: s.sat, wet: .2 }); for (let i = 0; i < 9; i++) { const f = 190 + i * 13 + rand(-9, 9); T(f, f * 1.08, .05, .045, { type: 'triangle', at: .2 + i * .042 + rand(.008), a: .008, wet: .45 }); H(f * 5, f * 4, .03, .028, { q: 5, at: .2 + i * .042, wet: .4 }); } T(92, 44, .2, .24, { at: .6, wet: .3 }); H(400, 1700, .6, .06, { q: 1.4, at: .5, a: .2, wet: .5 }); [62, 66, 69, 74, 78, 81, 86].forEach((m, i) => harp(m, .58 + i * .055, .15)); for (const m of [50, 57, 62]) s.score.bowed(m, s.ctx.currentTime + .56, 1.1, .03, { side: s.sides }, s.verb, { a: .2, r: .7 }); },
+    level: () => { [[50, 0, .26], [57, 0, .26], [55, .17, .26], [62, .17, .26]].forEach(([m, at, d]) => brass(m, at, d, .05)); for (const m of [50, 57, 62, 66]) brass(m, .36, 1.5, .046); for (const m of [62, 66, 69]) sing(m, .36, 1.7, .026); for (let i = 0; i < 15; i++) harp([62, 64, 66, 69, 71][i % 5] + 12 * (i / 5 | 0) - 12, .38 + i * .042, .1 + i * .004); T(73, 71, .9, .34, { wet: .5 }); T(73, 71, 1.6, .36, { at: .36, wet: .6 }); H(3000, 7000, 1.4, .03, { type: 'highpass', at: .36, a: .4, wet: 1 }); },
+    learn: () => { const m = [0, 2, 4, 7, 9, 12][v] || 0; T(98, 96, .9, .1, { type: 'triangle', a: .05, wet: .8 }); struck(s, 210, ROCK, .3, 0, .5); H(500, 260, .22, .1, { q: 1.2, a: .02, wet: .4 }); [74, 81, 86].forEach((n, i) => struck(s, 440 * 2 ** ((n + m - 69) / 12), CRYSTAL, .05, .09 + i * .07, 1)); if (v > 3) sing(57 + m, .1, 1.2, .025); },
+    ui: () => { struck(s, rand(500, 560), ROCK, .06, 0, .2); H(1500 * p, 900, .02, .035, { q: 1.6, wet: .15 }); },
+    /* the talent stone wakes: two slabs grind apart, something inside begins to hum */
+    rune: () => { H(260 * p, 150, .42, .2, { type: 'lowpass', a: .08, wet: .5 }); for (let i = 0; i < 6; i++) H(rand(500, 1000), 400, .04, .05, { q: 2, at: i * .05 + rand(.02), wet: .4 }); T(73.4, 73.4, 1.7, .1, { a: .3, wet: .9 }); T(110.1, 110, 1.5, .05, { a: .35, type: 'triangle', wet: .9 }); struck(s, 1174.7, CRYSTAL, .034, .22, 1.1); struck(s, 1760, CRYSTAL, .02, .34, 1.1); },
+    /* a sheet of old vellum pulled open between two hands; v 1: rolled up again */
+    parchment: () => { const L = v ? [.12, 0] : [0, .13, .22]; H(v ? 2600 : 1100, v ? 1000 : 2600, .3, .085, { q: .7, a: .07, wet: .2 }); for (let i = 0; i < 15; i++) H(rand(1800, 4400), 1400, rand(.008, .024), rand(.03, .085), { q: 2.2, a: .001, at: rand(.02, .3), wet: .2 }); for (const at of L) { H(900 * p, 420, .05, .085, { q: 1, a: .004, at, wet: .2 }); T(150 * p, 90, .05, .04, { at, wet: .15 }); } },
+    equip: () => { cloth(0, .8); leather(.05); }, cloth: () => { cloth(0, 1.3); cloth(.14, .8); }, leather: () => { leather(0); cloth(.1, .5); }, ring: () => { struck(s, 1900 * p, STEEL, .045, 0, .7); struck(s, 2840 * p, STEEL, .02, .05, .7); },
+    staff: () => { H(900 * p, 2200, .16, .07, { q: 1, a: .05, wet: .2 }); struck(s, 540 * p, STEEL, .09, .1, .8); struck(s, 812 * p, STEEL, .05, .108, .8); T(150 * p, 74, .1, .16, { at: .1, wet: .25 }); }
+  };
+};

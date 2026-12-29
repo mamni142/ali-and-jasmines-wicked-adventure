@@ -1,7 +1,7 @@
 // Cut ice for the frost talents: a faceted dome that can crack and fly apart, the plates that circle it, and a fan of runes.
 import * as THREE from 'three/webgpu';
 import { Fn, attribute, uniform, varying, positionGeometry, texture, uv, vec2, vec3, vec4, float, dot, min, max, abs, normalize, smoothstep, mix, sin, fwidth, reflect } from 'three/tsl';
-import { U, nz, ridge, PREMULT } from './shaders.js';
+import { U, nz, ridge, SPELL as PREMULT } from './shaders.js';
 import { skyAt } from './skylight.js';
 import { TAU, noise3, damp } from './util.js';
 
@@ -15,7 +15,7 @@ export function domeGeometry() { // an uneven gem, corners pushed about so no tw
   const p = new THREE.IcosahedronGeometry(1, 1).attributes.position.array, P = []; for (let i = 0; i < p.length; i += 3) { const [x, y, z] = [p[i], p[i + 1], p[i + 2]].map(v => Math.round(v * 1e4) / 1e4), q = (s, k) => noise3(x * 2.3 + s, y * 2.3 - s, z * 2.3 + s * 2) * k * 1.7, v = new THREE.Vector3(x + q(3, .3), y + q(7, .3), z + q(11, .3)).normalize().multiplyScalar(1 + q(5, .07)); P.push(v.x, v.y, v.z); } return faceted(P);
 }
 /** u: k how much is there, hit, wear 0..1 how cracked, out how far the pieces have flown, pos. */
-export function domeMaterial({ k, hit, wear, out, pos }) {
+export function domeMaterial({ k, hit, wear, out, pos, hue }) {
   const m = new THREE.MeshBasicNodeMaterial({ ...PREMULT, side: THREE.FrontSide }), mid = attribute('mid', 'vec3'), n = attribute('normal', 'vec3'), h = sin(mid.x.mul(91).add(mid.y.mul(57)).add(mid.z.mul(131))).mul(.5).add(.5);
   const piece = mix(positionGeometry, mid, out.mul(.28).min(.8)).add(n.mul(out).mul(h.mul(.6).add(.5))); m.positionNode = piece.mul(vec3(1.06, 1.2, 1.06)).mul(k.max(0).mul(.35).add(.65)).add(pos).add(vec3(0, float(1.02).sub(out.mul(out).mul(.12)), 0));
   const N = varying(n), M = varying(normalize(positionGeometry)), B = varying(attribute('bary', 'vec3')), H = varying(h), L = varying(positionGeometry);
@@ -26,7 +26,7 @@ export function domeMaterial({ k, hit, wear, out, pos }) {
     const crackN = nz(vec2(L.x.sub(L.z.mul(.5)), L.y.add(L.z.mul(.6))).mul(.85)), crack = ridge(crackN.r, .035).add(ridge(crackN.g, .025).mul(.7)).min(1).mul(smoothstep(wear.oneMinus(), wear.oneMinus().add(.12), crackN.b.mul(.35).add(H.mul(.6)))).mul(smoothstep(.02, .12, wear));
     const sky = skyAt(reflect(V.negate(), nn), float(.08)), foot = smoothstep(-.96, -.62, L.y), ice = vec3(.62, .95, 1), a = rim.mul(.62).add(face.mul(.1)).add(cloud.mul(body).mul(.34)).add(H.mul(.07)).add(.03).mul(mix(float(.42), float(1), smoothstep(.12, .62, body)));
     const c = mix(vec3(.004, .075, .3), vec3(.05, .42, .75), cloud.mul(.6).add(key.mul(.4))).mul(a.mul(1.25)).add(ice.mul(edge.mul(body.mul(.8).add(.05)).mul(smoothstep(.36, .62, cloud).mul(.8).add(.2)))).add(ice.mul(soft).mul(rim).mul(.28)).add(sky.mul(ice).mul(face.mul(.55).add(rim.mul(.3)).add(.05))).add(vec3(.9, 1, 1.05).mul(spec.mul(.2).add(glint.mul(edge.add(.15))))).add(ice.mul(vein).mul(rim).mul(.4)).add(vec3(.75, 1.25, 1.45).mul(crack).mul(hit.mul(1.6).add(.9))).add(ice.mul(hit).mul(face.mul(.5).add(rim.mul(.6)).add(.05)));
-    const f = k.clamp(0, 1).mul(foot).mul(out.mul(.32).oneMinus().max(0)); return vec4(c.mul(f).clamp(0, 8), a.mul(.62).add(edge.mul(.25)).min(mix(float(.22), float(.85), smoothstep(.18, .7, body))).mul(f));
+    const f = k.clamp(0, 1).mul(foot).mul(out.mul(.32).oneMinus().max(0)); const own = mix(c, hue.xyz.mul(dot(c, vec3(.2, .4, .4)).mul(1.5)).add(vec3(1).mul(spec.mul(.2))), hue.w); /* the same cut glass in another light: gold for an oath, red for iron */ return vec4(own.mul(f).clamp(0, 8), a.mul(.62).add(edge.mul(.25)).min(mix(float(.22), float(.85), smoothstep(.18, .7, body))).mul(f));
   })(); return m;
 }
 /** One floating plate of the guard: a kite of ice, thin, with a raised middle. Faces outward along x. */

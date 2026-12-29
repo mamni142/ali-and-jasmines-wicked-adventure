@@ -1,6 +1,6 @@
-// The three skies behind the talents: a volcano at dusk, a frozen midnight, an obsidian heaven. One small WebGL canvas, one shader per path.
+// The four skies behind the talents: a volcano at dusk, a frozen midnight, an obsidian heaven, a storm over standing stones. One small WebGL canvas, one shader per path.
 const HEAD = `#version 300 es
-precision highp float; uniform sampler2D N, F; uniform vec2 R; uniform float t, px, rad; uniform vec4 nd[9]; uniform vec4 pop; in vec2 uv; out vec4 o;
+precision highp float; uniform sampler2D N, F; uniform vec2 R; uniform float t, px, rad; uniform vec4 nd[9], pop, bx; in vec2 uv; out vec4 o;
 float n(vec2 p){ vec2 i = floor(p), f = p - i; f = f * f * (3. - 2. * f); return texture(N, (i + f + .5) / 128.).r; }
 vec4 H(vec2 c){ return texture(N, (floor(c) + .5) / 128.); }
 /* four octaves in one look: the sum is worked out once, at the start, by BAKE */
@@ -10,7 +10,7 @@ float seg(vec2 p, vec2 a, vec2 b){ vec2 q = p - a, d = b - a; return length(q - 
 float A;
 /* a talent was just learned: the picture itself is bent by the ring that runs out from it */
 float ripple(inout vec2 q){ if (pop.z > 1.) return 0.; vec2 d = q - vec2(pop.x * A, pop.y); float l = length(d), k = (l - pop.z * .75) * 15., w = exp(-k * k) * (1. - pop.z); q += d / max(l, .01) * w * .035; return w; }
-void done(vec3 c, float w, vec3 tint){ c += tint * w * .55; vec2 v = uv - .5; c *= 1. - dot(v, v) * .75; vec2 e = abs(v) * R - R * .5 + rad; float d = length(max(e, 0.)) + min(max(e.x, e.y), 0.) - rad, a = smoothstep(.5, -.5, d); o = vec4(max(c, 0.) * a, a); }
+void done(vec3 c, float w, vec3 tint){ c += tint * w * .55; vec2 v = (uv - bx.xy) / bx.zw - .5, Q = R * bx.zw; c *= 1. - dot(v, v) * .75; vec2 e = abs(v) * Q - Q * .5 + rad; float d = length(max(e, 0.)) + min(max(e.x, e.y), 0.) - rad, a = smoothstep(.5, -.5, d); o = vec4(max(c, 0.) * a, a); }
 `;
 const SKY = [`
 void main(){ A = R.x / R.y; vec2 p = vec2(uv.x * A, uv.y), q = p; float w = ripple(q), near = 0., vein = 0.;
@@ -45,7 +45,7 @@ void main(){ A = R.x / R.y; vec2 p = vec2(uv.x * A, uv.y), q = p; float w = ripp
   float mist = fb(vec2(q.x * 2.4 + t * .04, q.y * 5. - t * .012)); c = mix(c, vec3(.2, .44, .58), smoothstep(.3, .0, q.y + (mist - .5) * .3) * .55); c = mix(c, vec3(.035, .17, .3) + vec3(.2, .5, .66) * f1 * .7, smoothstep(0., .005, e1)); c += vec3(.75, 1., 1.) * smoothstep(.007, .0, abs(e1)) * .5;
   float sweep = pow(.5 + .5 * sin(id.x * 30. + t * .8 + id.y * 9.), 14.); c += (vec3(.5, .9, 1.) * smoothstep(.05, .0, edge) * .26 + vec3(.45, .85, 1.) * sweep * .13) * pane;
   c += vec3(.1, .46, .66) * near * .26 + vec3(.62, .95, 1.) * rime * .55;
-  for (int k = 0; k < 4; k++) { float f = float(k), sc = 15. - f * 3.4; vec2 e = p * sc; e.y += t * (.55 + f * .16); e.x += sin(e.y * .7 + f * 3. + t * .25) * .5 + t * .1; vec2 i = floor(e), u = e - i - .5; vec4 r = H(i + f * 23.); u -= (r.xy - .5) * .5; float d = length(u); if (r.z < (k < 2 ? .68 : .8)) continue; if (k < 2) c += vec3(.8, .95, 1.) * smoothstep(.11, .02, d) * (.3 + f * .18); else { u *= rot(t * (r.w - .5) * 1.6 + r.x * 6.); float an = atan(u.y, u.x), a6 = abs(mod(an, 1.0472) - .5236), y = d * sin(.5236 - a6), x = d * cos(.5236 - a6), sz = .2 + r.w * .1, fl = smoothstep(.02, .004, y) * step(x, sz); fl += smoothstep(.016, .003, abs(y - (x - sz * .5) * .8)) * step(sz * .5, x) * step(x, sz * .82) + smoothstep(.016, .003, abs(y - (x - sz * .22) * .8)) * step(sz * .22, x) * step(x, sz * .5); c += vec3(.8, .97, 1.) * (min(fl, 1.) * (.3 + .22 * r.x) + exp(-d * d * 60.) * .07); } }
+  for (int k = 0; k < 4; k++) { float f = float(k), sc = 15. - f * 3.4; vec2 e = p * sc; e.y += t * (.55 + f * .16); e.x += sin(e.y * .7 + f * 3. + t * .25) * .5 + t * .1; vec2 i = floor(e), u = e - i - .5; vec4 r = H(i + f * 23.); u -= (r.xy - .5) * .5; float d = length(u); if (r.z < (k < 2 ? .68 : .86)) continue; if (k < 2) c += vec3(.8, .95, 1.) * smoothstep(.11, .02, d) * (.3 + f * .18); else { u *= rot(t * (r.w - .5) * 1.6 + r.x * 6.); float an = atan(u.y, u.x), a6 = abs(mod(an, 1.0472) - .5236), y = d * sin(.5236 - a6), x = d * cos(.5236 - a6), sz = .11 + r.w * .09, fl = smoothstep(.02, .004, y) * step(x, sz); fl += smoothstep(.016, .003, abs(y - (x - sz * .5) * .8)) * step(sz * .5, x) * step(x, sz * .82) + smoothstep(.016, .003, abs(y - (x - sz * .22) * .8)) * step(sz * .22, x) * step(x, sz * .5); c += vec3(.8, .97, 1.) * (min(fl, 1.) * (.12 + .26 * r.x) + exp(-d * d * 60.) * .07); } }
   done(c, w, vec3(.5, .95, 1.)); }`, `
 const vec2 P[13] = vec2[13](vec2(-.23, .3), vec2(-.1, .36), vec2(.03, .27), vec2(.2, .33), vec2(.29, .17), vec2(.12, .1), vec2(-.05, .06), vec2(-.25, .08), vec2(-.32, -.12), vec2(-.12, -.19), vec2(.08, -.13), vec2(.26, -.22), vec2(.05, -.36));
 const ivec2 L[14] = ivec2[14](ivec2(0, 1), ivec2(1, 2), ivec2(2, 3), ivec2(3, 4), ivec2(4, 5), ivec2(5, 2), ivec2(5, 6), ivec2(6, 7), ivec2(7, 8), ivec2(8, 9), ivec2(9, 6), ivec2(9, 10), ivec2(10, 11), ivec2(11, 12));
@@ -60,7 +60,24 @@ void main(){ A = R.x / R.y; vec2 p = vec2(uv.x * A, uv.y), q = p; float w = ripp
   float r1 = abs(l - .43), a1 = atan(z.y, z.x) + t * .02, r2 = abs(l - .4), a2 = atan(z.y, z.x) - t * .035; c += vec3(1., .78, .42) * (smoothstep(px * 1.2, 0., r1) * .34 + smoothstep(px * 1.2, 0., r2) * .16 + step(abs(l - .4185), .0065) * smoothstep(.24, .1, abs(fract(a1 * 60. / 6.2832) - .5)) * .13 + step(abs(l - .387), .01) * smoothstep(.12, .04, abs(fract(a2 * 12. / 6.2832) - .5)) * .3);
   c += vec3(.62, .22, .95) * near * .32 + vec3(1., .88, .72) * min(orb, 1.);
   for (int k = 0; k < 2; k++) { float f = float(k), sc = 8. + f * 5.; vec2 e = p * sc; e.y -= t * (.12 + f * .05); e.x += sin(e.y + t * .3 + f * 4.) * .4; vec2 i = floor(e), u = e - i - .5; vec4 r = H(i + 70. + f * 9.); float d = length(u - (r.xy - .5) * .6); c += step(.74, r.z) * (.5 + .5 * sin(t * 2. + r.w * 40.)) * mix(vec3(.9, .5, 1.), vec3(1., .8, .45), step(.5, r.w)) * (smoothstep(.05, .01, d) * .9 + exp(-d * d * 50.) * .2); }
-  done(c, w, vec3(1., .6, 1.)); }`];
+  done(c, w, vec3(1., .6, 1.)); }`, `
+/* one stroke from the cloud to the crag: its line wanders in three sizes, and it only lives a moment */
+float bolt(vec2 q, float x, float y0, float y1, float sd, out float core){ core = 0.; if (q.y < y0 || q.y > y1) return 0.; float k = (y1 - q.y) / (y1 - y0), X = x + (n(vec2(q.y * 7., sd)) - .5) * .2 * k + (n(vec2(q.y * 23., sd + 5.)) - .5) * .07 + (n(vec2(q.y * 71., sd + 9.)) - .5) * .022, d = abs(q.x - X); core = smoothstep(.0045, .0008, d) * (.55 + .45 * k); return exp(-d * 34.) * .5; }
+void main(){ A = R.x / R.y; vec2 p = vec2(uv.x * A, uv.y), q = p; float w = ripple(q), near = 0., arc = 0.;
+  for (int i = 0; i < 9; i++) { vec2 d = p - vec2(nd[i].x * A, nd[i].y); float l = length(d), k = nd[i].z; if (k * exp(-l * l * 46.) < .003) continue; near += k * exp(-l * l * 46.); if (l > .15 || l < .04) continue; vec2 e = d / l; float beat = floor(t * 9. + float(i) * 1.7), r1 = .078 + (n(e * 5. + beat * 3.1) - .5) * .05 + (n(e * 19. + beat * 7.7) - .5) * .02; arc += k * smoothstep(.0045, .0006, abs(l - r1)) * smoothstep(.5, .72, n(e * 2.6 + beat * 1.3 + float(i) * 9.)); }
+  /* two strokes take turns; each lights the clouds it came from */
+  float s0 = t * .31, s1 = t * .23 + .5, i0 = floor(s0), i1 = floor(s1), f0 = fract(s0), f1 = fract(s1), x0 = A * (.08 + .84 * H(vec2(i0, 3.)).x), x1 = A * (.08 + .84 * H(vec2(i1, 9.)).y), on0 = exp(-f0 * 17.) * (.65 + .35 * step(.5, fract(f0 * 34.))), on1 = exp(-f1 * 20.) * (.65 + .35 * step(.5, fract(f1 * 41.)));
+  vec3 c = mix(vec3(.085, .1, .19), vec3(.022, .026, .062), smoothstep(.12, .95, q.y));
+  float a = fb(q * vec2(1.7, 3.) + vec2(t * .02, 0.)), b = fb(q * vec2(3.4, 6.2) + vec2(t * .038, -t * .006) + a * 1.7), hang = smoothstep(.34, .66, b * .62 + a * .5 + (q.y - .62) * .55), under = fb(q * vec2(3.4, 6.2) + vec2(t * .038, .22 - t * .006) + a * 1.7) - b;
+  vec3 cl = mix(vec3(.045, .05, .1), vec3(.2, .23, .38), smoothstep(.3, .8, b)) + vec3(.34, .4, .6) * max(-under, 0.) * 1.1; cl += vec3(.55, .7, 1.) * (on0 * exp(-abs(q.x - x0) * 3.6) + on1 * exp(-abs(q.x - x1) * 3.6)) * (.25 + b) * 1.15; c = mix(c, cl, hang * smoothstep(.2, .52, q.y));
+  float k0, k1, g0 = bolt(q, x0, .2, .74, i0 * 3.7, k0), g1 = bolt(q, x1, .17, .7, i1 * 5.3 + 40., k1); c += (vec3(.35, .55, 1.) * g0 + vec3(.92, .97, 1.) * k0) * on0 * 1.5 + (vec3(.45, .45, 1.) * g1 + vec3(.95, .95, 1.) * k1) * on1 * 1.5;
+  /* crags behind, standing stones in front, wet on the side the light comes from */
+  float far = .19 + (fb(vec2(q.x * 2.1, 3.)) - .5) * .34 + (n(vec2(q.x * 21., 5.)) - .5) * .022, m1 = smoothstep(.004, -.004, q.y - far); vec3 rk = mix(vec3(.05, .06, .11), vec3(.09, .11, .19), fb(q * vec2(9., 4.))) + vec3(.3, .42, .7) * (on0 + on1) * .16; c = mix(c, rk, m1); c += vec3(.4, .55, .9) * smoothstep(.006, .0, abs(q.y - far)) * (.12 + on0 * .5 + on1 * .5);
+  float ground = .085 + (n(vec2(q.x * 5., 21.)) - .5) * .05, st = 0., lit = 0., rune = 0.; for (float k = 0.; k < 2.; k++) { float sc = 3.1 + k * 1.7, x = q.x * sc + k * 11., i = floor(x); vec4 r = H(vec2(i, 31. + k)); if (r.z < .35) continue; float lean = (r.w - .5) * .16, u = (x - i - .5 - (r.x - .5) * .3) / sc - lean * (q.y - ground), hw = .022 + r.y * .016, top = ground + .09 + r.x * .1 - abs(u) * .5 + (n(vec2(q.x * 60., i)) - .5) * .012, e = min(hw * (1.1 - (q.y - ground) * 1.6) - abs(u) + (n(q * 48.) - .5) * .006, top - q.y); float in0 = smoothstep(.0, .003, e); st = max(st, in0); lit = max(lit, in0 * (smoothstep(.007, .001, e) * .8 + .18)); vec2 y = vec2(u, q.y - ground - .055) * 90.; rune = max(rune, in0 * smoothstep(.34, .1, abs(max(abs(y.x) + abs(y.y) * .62, 0.) - 1.35)) * (.5 + .5 * sin(t * 1.3 + r.y * 20.))); }
+  float gr = smoothstep(.004, -.004, q.y - ground); c = mix(c, vec3(.04, .05, .09) + vec3(.07, .09, .14) * fb(q * 13.), max(st, gr)); c += vec3(.3, .42, .72) * lit * st * (.5 + on0 + on1) + vec3(.3, .62, 1.) * rune * .8; c += vec3(.24, .32, .5) * exp(-max(q.y - ground, 0.) * 13.) * (.12 + .2 * fb(vec2(q.x * 2. - t * .05, q.y * 5.)));
+  /* rain, slanting, in three depths */
+  for (int k = 0; k < 3; k++) { float f = float(k), sc = 58. - f * 17.; vec2 e = vec2((p.x + p.y * .2) * sc, p.y * (3.6 - f * .7) + t * (4.6 + f * 1.3)); float i = floor(e.x); e.y += H(vec2(i, 50. + f)).x * 9.; vec4 r = H(vec2(i, floor(e.y) + f * 13.)); float u = fract(e.x) - .5, v = fract(e.y); c += vec3(.55, .68, .95) * step(.66, r.z) * smoothstep(.13, .02, abs(u)) * smoothstep(0., .1, v) * smoothstep(.55, .12, v) * (.09 + f * .05) * (1. + (on0 + on1) * 2.); }
+  c += vec3(.12, .26, .75) * near * .3 + vec3(.8, .92, 1.) * min(arc, 1.) * .9; done(c, w, vec3(.55, .75, 1.)); }`];
 const BAKE = `#version 300 es
 precision highp float; uniform sampler2D N; in vec2 uv; out vec4 o;
 float h(vec2 i, float m){ return texelFetch(N, ivec2(mod(i, m)), 0).r; }
@@ -72,12 +89,16 @@ in vec2 a; out vec2 uv; void main(){ uv = a * .5 + .5; gl_Position = vec4(a, 0.,
 export class LivingSky {
   constructor(canvas) {
     this.c = canvas; this.t = 40; this.pop = [0, 1, 2].map(() => ({ x: 0, y: 0, t: 9 })); this.lit = [0, 1, 2].map(() => new Float32Array(36)); this.want = [0, 1, 2].map(() => new Float32Array(9)); this.boxes = [];
-    const g = this.gl = canvas.getContext('webgl2', { alpha: true, premultipliedAlpha: true, antialias: false, depth: false, powerPreference: 'high-performance' }); if (!g) return; // without it the painted CSS backdrop stays
-    canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); this.ok = false; }); canvas.addEventListener('webglcontextrestored', () => this.build()); this.build();
   }
-  build() {
-    const g = this.gl, sh = (type, src) => { const s = g.createShader(type); g.shaderSource(s, src); g.compileShader(s); return s; };
-    this.P = SKY.map(src => { const p = g.createProgram(); g.attachShader(p, sh(g.VERTEX_SHADER, VERT)); const f = sh(g.FRAGMENT_SHADER, HEAD + src); g.attachShader(p, f); g.bindAttribLocation(p, 0, 'a'); g.linkProgram(p); if (!g.getProgramParameter(p, g.LINK_STATUS)) { console.error('Talent sky: ' + g.getShaderInfoLog(f) + g.getProgramInfoLog(p)); return null; } return { p, u: Object.fromEntries(['N', 'F', 'R', 't', 'px', 'rad', 'nd', 'pop'].map(k => [k, g.getUniformLocation(p, k)])) }; });
+  /** A picture of its own needs its own graphics engine: started when there is time for it, and the driver compiles beside us. */
+  async open() {
+    if (this.gl || this.opening) return this.ok; this.opening = true; const canvas = this.c, g = this.gl = canvas.getContext('webgl2', { alpha: true, premultipliedAlpha: true, antialias: false, depth: false, powerPreference: 'high-performance' }); if (!g) return false; // without it the painted CSS backdrop stays
+    canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); this.ok = false; }); canvas.addEventListener('webglcontextrestored', () => this.build()); await this.build(); return this.ok;
+  }
+  async build() {
+    const g = this.gl, par = g.getExtension('KHR_parallel_shader_compile'), sh = (type, src) => { const s = g.createShader(type); g.shaderSource(s, src); g.compileShader(s); return s; };
+    const made = SKY.map(src => { const p = g.createProgram(); g.attachShader(p, sh(g.VERTEX_SHADER, VERT)); const f = sh(g.FRAGMENT_SHADER, HEAD + src); g.attachShader(p, f); g.bindAttribLocation(p, 0, 'a'); g.linkProgram(p); return [p, f]; }); if (par) for (let i = 0; i < 200 && made.some(([p]) => !g.getProgramParameter(p, par.COMPLETION_STATUS_KHR)); i++) await new Promise(r => setTimeout(r, 30));
+    this.P = made.map(([p, f]) => { if (!g.getProgramParameter(p, g.LINK_STATUS)) { console.error('Talent sky: ' + g.getShaderInfoLog(f) + g.getProgramInfoLog(p)); return null; } return { p, u: Object.fromEntries(['N', 'F', 'R', 't', 'px', 'rad', 'nd', 'pop', 'bx'].map(k => [k, g.getUniformLocation(p, k)])) }; });
     g.bindBuffer(g.ARRAY_BUFFER, g.createBuffer()); g.bufferData(g.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), g.STATIC_DRAW); g.enableVertexAttribArray(0); g.vertexAttribPointer(0, 2, g.FLOAT, false, 0, 0);
     const d = new Uint8Array(128 * 128 * 4); let s = 7; for (let i = 0; i < d.length; i++) { s = Math.imul(s ^ s >>> 15, 0x2c1b3c6d) + 0x6d2b79f5 | 0; d[i] = (s ^ s >>> 13) >>> 0 & 255; } g.bindTexture(g.TEXTURE_2D, g.createTexture()); g.texImage2D(g.TEXTURE_2D, 0, g.RGBA, 128, 128, 0, g.RGBA, g.UNSIGNED_BYTE, d); for (const [k, v] of [[g.TEXTURE_MIN_FILTER, g.LINEAR], [g.TEXTURE_MAG_FILTER, g.LINEAR], [g.TEXTURE_WRAP_S, g.REPEAT], [g.TEXTURE_WRAP_T, g.REPEAT]]) g.texParameteri(g.TEXTURE_2D, k, v);
     const S = 1024, T = g.createTexture(), fbo = g.createFramebuffer(), fine = g.getExtension('EXT_color_buffer_float') || g.getExtension('EXT_color_buffer_half_float'), bake = g.createProgram(); g.attachShader(bake, sh(g.VERTEX_SHADER, VERT)); g.attachShader(bake, sh(g.FRAGMENT_SHADER, BAKE)); g.bindAttribLocation(bake, 0, 'a'); g.linkProgram(bake);
@@ -86,14 +107,16 @@ export class LivingSky {
     for (const P of this.P) if (P) { g.useProgram(P.p); g.uniform1i(P.u.N, 0); g.uniform1i(P.u.F, 1); }
     this.ok = this.P.every(Boolean);
   }
+  /** Which land lies behind the windows: 0 the volcano, 1 the frozen night, 2 the obsidian heaven, 3 the storm. */
+  land(k) { this.kind = k; this.t = 40; for (const L of this.lit) L.fill(0); }
   /** boxes: the three windows in CSS pixels inside a field of w by h; spots: nine talents each, 0..1 from the top left. */
   layout(w, h, boxes, spots) { this.w = w; this.h = h; this.boxes = boxes; this.spots = spots; const k = this.k = Math.min(1.25, devicePixelRatio || 1); this.c.width = Math.round(w * k); this.c.height = Math.round(h * k); this.c.style.width = w + 'px'; this.c.style.height = h + 'px'; }
   ring(p, x, y) { this.pop[p] = { x, y: 1 - y, t: 0 }; }
   draw(dt, seen = () => true) {
     const g = this.gl; if (!g || !this.ok || !this.boxes.length) return; this.t += dt; const k = this.k; g.disable(g.BLEND);
     this.boxes.forEach((b, i) => {
-      const L = this.lit[i], P = this.P[i], q = this.pop[i]; q.t += dt * 1.15; for (let j = 0; j < 9; j++) { L[j * 4] = this.spots[i][j][0]; L[j * 4 + 1] = 1 - this.spots[i][j][1]; L[j * 4 + 2] += (this.want[i][j] - L[j * 4 + 2]) * Math.min(1, dt * 4); } if (!seen(i)) return;
-      const x = Math.round(b.x * k), y = Math.round(b.y * k), w = Math.round(b.w * k), h = Math.round(b.h * k); g.viewport(x, this.c.height - y - h, w, h); g.useProgram(P.p); g.uniform2f(P.u.R, w, h); g.uniform1f(P.u.t, this.t); g.uniform1f(P.u.px, 1.5 / h); g.uniform1f(P.u.rad, 10 * k); g.uniform4fv(P.u.nd, L); g.uniform4f(P.u.pop, q.x, q.y, q.t, 0); g.drawArrays(g.TRIANGLES, 0, 3);
+      const row = this.boxes.length > 1 && Math.abs(this.boxes[1].y - b.y) < 9, B0 = row ? this.boxes[0] : b, B9 = row ? this.boxes.at(-1) : b, wide = B9.x + B9.w - B0.x, u0 = (b.x - B0.x) / wide, uw = b.w / wide, L = this.lit[i], P = this.P[this.kind || 0], q = this.pop[i]; /* side by side they look out on one and the same land */ q.t += dt * 1.15; for (let j = 0; j < 9; j++) { L[j * 4] = u0 + this.spots[i][j][0] * uw; L[j * 4 + 1] = 1 - this.spots[i][j][1]; L[j * 4 + 2] += (this.want[i][j] - L[j * 4 + 2]) * Math.min(1, dt * 4); } if (!seen(i)) return;
+      const x = Math.round(b.x * k), y = Math.round(b.y * k), w = Math.round(b.w * k), h = Math.round(b.h * k); const X = Math.round(B0.x * k), W = Math.round(wide * k); g.enable(g.SCISSOR_TEST); g.scissor(x, this.c.height - y - h, w, h); g.viewport(X, this.c.height - y - h, W, h); g.useProgram(P.p); g.uniform2f(P.u.R, W, h); g.uniform4f(P.u.bx, u0, 0, uw, 1); g.uniform1f(P.u.t, this.t); g.uniform1f(P.u.px, 1.5 / h); g.uniform1f(P.u.rad, 10 * k); g.uniform4fv(P.u.nd, L); g.uniform4f(P.u.pop, u0 + q.x * uw, q.y, q.t, 0); g.drawArrays(g.TRIANGLES, 0, 3); g.disable(g.SCISSOR_TEST);
     });
   }
 }

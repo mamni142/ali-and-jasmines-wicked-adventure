@@ -3,7 +3,7 @@
 import * as THREE from 'three/webgpu';
 import { Fn, attribute, varying, vec2, vec3, vec4, float, sin, cos, abs, mix, smoothstep, step, max, min, dot, cross, normalize, length, fract, floor, cameraPosition, positionGeometry } from 'three/tsl';
 import { mergeGeometries } from '../vendor/BufferGeometryUtils.js';
-import { U, nz, PREMULT, ridge } from './shaders.js';
+import { U, nz, SPELL as PREMULT, ridge } from './shaders.js';
 const TAU = 6.28318, { PI } = Math, at = k => attribute('i' + k, 'vec4'), KEY = normalize(vec3(-.45, .8, .35));
 const wind = (p, a) => { const c = cos(a), s = sin(a); return vec2(p.x.mul(c).sub(p.y.mul(s)), p.x.mul(s).add(p.y.mul(c))); };
 const buffers = (base, n) => { const g = new THREE.InstancedBufferGeometry(); g.index = base.index; for (const k in base.attributes) g.setAttribute(k, base.attributes[k]); const b = new THREE.InstancedInterleavedBuffer(new Float32Array(n * 16), 16, 1); b.setUsage(THREE.DynamicDrawUsage); for (let i = 0; i < 4; i++) g.setAttribute('i' + i, new THREE.InterleavedBufferAttribute(b, 4, i * 4)); g.instanceCount = n; return [g, b]; };
@@ -58,7 +58,7 @@ function beam() {
   const cy = cos(b.y), sy = sin(b.y), z = g.x.mul(rad), p = a.xyz.add(vec3(X.mul(cy).sub(z.mul(sy)), g.z.mul(rad), X.mul(sy).add(z.mul(cy)))); m.positionNode = p; const N = varying(vec3(g.x.mul(sy).negate(), g.z, g.x.mul(cy))), Q = varying(vec4(g.x, X, g.z, s)), P = varying(p), C = varying(vec4(c.rgb, c.w.mul(on))), L = varying(b.z);
   m.colorNode = Fn(() => {
     const T = U.time, face = abs(dot(normalize(N), normalize(cameraPosition.sub(P)))), d = wind(normalize(Q.xz), Q.y.mul(1.1).sub(T.mul(6))), n1 = nz(d.mul(.16).add(vec2(Q.y.mul(.12).sub(T.mul(1.5)), .3))).toVar(), n2 = nz(d.mul(.4).add(n1.rg.sub(.5).mul(.4)).add(vec2(Q.y.mul(.3).sub(T.mul(2.6)), 0))).toVar(), n = smoothstep(.3, .7, n1.r.mul(.55).add(n2.g.mul(.45))), tip = smoothstep(L, L.sub(.7), Q.y);
-    const core = mix(vec3(.85, .34, .06), vec3(1.35, 1.02, .55), smoothstep(.35, .8, n.mul(.5).add(face.mul(.6)))).mul(smoothstep(.1, .55, face)), hull = smoothstep(.42, .66, n.add(face.oneMinus().mul(.22))), skin = mix(vec3(.05, .008, .11), C.rgb, smoothstep(.55, .9, n)).mul(hull).add(vec3(1.25, .5, 1.5).mul(ridge(n2.r, .035)).mul(.8)), inner = step(Q.w, .5), al = mix(hull.mul(.6), smoothstep(.1, .5, face).mul(.9), inner);
+    const cold = step(C.r.mul(3), C.b), core = mix(mix(vec3(.85, .34, .06), vec3(.03, .42, 1.1), cold), mix(vec3(1.35, 1.02, .55), vec3(.95, 1.35, 1.6), cold), smoothstep(.35, .8, n.mul(.5).add(face.mul(.6)))).mul(smoothstep(.1, .55, face)), hull = smoothstep(.42, .66, n.add(face.oneMinus().mul(.22))), skin = mix(mix(vec3(.05, .008, .11), vec3(.006, .04, .13), cold), C.rgb, smoothstep(.55, .9, n)).mul(hull).add(mix(vec3(1.25, .5, 1.5), vec3(.5, 1.2, 1.6), cold).mul(ridge(n2.r, .035)).mul(.8)), inner = step(Q.w, .5), al = mix(hull.mul(.6), smoothstep(.1, .5, face).mul(.9), inner);
     return vec4(mix(skin, core, inner), al).mul(C.w).mul(tip);
   })(); return m;
 }
@@ -114,9 +114,21 @@ function halo() {
 }
 const haloGeo = () => { const L = [], S = []; [1, .84, .69].forEach((r, i) => { L.push(new THREE.TorusGeometry(r, .026, 6, 90), new THREE.TorusGeometry(r - .055, .009, 5, 90)); S.push(i, i); const n = [24, 12, 8][i]; for (let k = 0; k < n; k++) { const a = k / n * TAU, big = k % 3 === 0; L.push(new THREE.BoxGeometry(.014, big ? .11 : .06, .03).translate(0, r - .05, 0).rotateZ(a)); S.push(i); if (big) { L.push(new THREE.OctahedronGeometry(.045).translate(0, r + .04, 0).rotateZ(a)); S.push(i); } } }); return solid(L, S); };
 
+/* ---- a bank of snow on the move: it climbs, curls over and eats its own foot. x along the way it goes, len: half its width ---- */
+function roll() {
+  const m = hard(), a = at(0), b = at(1), c = at(2), g = positionGeometry, T = U.time, u = g.z, v = attribute('shell', 'float'), grow = smoothstep(0, .06, b.x).mul(smoothstep(1, .9, b.x)), end = smoothstep(1, .62, abs(u)), run = v.mul(1.3).sub(T.mul(1.5));
+  const n = nz(vec2(u.mul(b.z).mul(.19).add(b.w), run.mul(.45))).r.sub(.5), n2 = nz(vec2(u.mul(b.z).mul(.52).add(b.w), run.mul(.9))).g.sub(.5), hi = a.w.mul(end.mul(.72).add(.28)).mul(nz(vec2(u.mul(.3).add(b.w), T.mul(.35))).b.mul(.55).add(.72)).mul(grow), l = vec3(g.x.mul(hi).mul(n.mul(.5).add(1)).sub(end.oneMinus().mul(1.1)).add(n2.mul(.5)), g.y.mul(hi).mul(n.mul(.75).add(n2.mul(.35)).add(1)).add(n2.mul(.22).mul(g.y)), u.mul(b.z).mul(1.08)), k = cos(b.y), s = sin(b.y), p = a.xyz.add(vec3(l.x.mul(k).sub(l.z.mul(s)), l.y, l.x.mul(s).add(l.z.mul(k)))); m.positionNode = p;
+  const P = varying(p), Q = varying(vec4(u.mul(b.z), v, b.w, g.y)), C = varying(c.rgb);
+  m.colorNode = Fn(() => { const N = normalize(cross(P.dFdx(), P.dFdy())), V = normalize(cameraPosition.sub(P)), Nf = N.mul(step(0, dot(N, V)).mul(2).sub(1)), run = Q.y.mul(1.3).sub(U.time.mul(1.5)), f = nz(vec2(Q.x.mul(.85).add(Q.z), run.mul(1.7))).toVar(), f2 = nz(vec2(Q.x.mul(2.1), run.mul(3.7).add(f.r.mul(.3)))).g, clod = smoothstep(.36, .62, f.g.mul(.6).add(f2.mul(.4))), key = max(dot(Nf, KEY), 0), under = smoothstep(.55, .95, Q.y), body = mix(vec3(.05, .13, .29), C, key.mul(.8).add(.06).mul(clod.mul(.78).add(.26)));
+    return mix(body, vec3(.03, .1, .25), under.mul(.75)).add(vec3(.75, .88, 1).mul(smoothstep(.62, .8, f2).mul(key).mul(.5))).add(vec3(.1, .34, .7).mul(abs(dot(Nf, V)).oneMinus().pow(3)).mul(.5)); })(); return m;
+}
+const rollGeo = () => { const L = [[-2.1, 0], [-1.5, .28], [-.95, .62], [-.45, .9], [0, 1.02], [.36, .96], [.56, .78], [.55, .58], [.38, .42], [.3, .28], [.42, .13], [.72, 0]].map(([x, y]) => new THREE.Vector3(x, y, 0)), C = new THREE.CatmullRomCurve3(L), g = sheet(34, 26, (u, v) => { const p = C.getPoint(v); return [p.x, Math.max(0, p.y), u * 2 - 1]; }), p = g.attributes.position, s = g.attributes.shell; for (let i = 0; i < p.count; i++) s.setX(i, (i % 27) / 26); return g; };
+
 export class Arcana {
-  constructor(scene) {
-    const K = (g, m, n, o) => new Kind(scene, g(), m(), n, o); this.patches = K(patchGeo, patch, 16, 1); this.trenches = K(trenchGeo, trench, 10, 2); this.crystals = K(crystalGeo, crystal, 14, 0); this.roots = K(rootGeo, root, 40, 0); this.halos = K(haloGeo, halo, 1, 0); this.holes = K(holeGeo, hole, 4, 0); this.discs = K(accretionGeo, accretion, 4, 4); this.winds = K(tornadoGeo, tornado, 2, 5); this.beams = K(beamGeo, beam, 2, 5); this.domes = K(domeGeo, dome, 4, 6); this.all = [this.patches, this.trenches, this.crystals, this.roots, this.halos, this.holes, this.discs, this.winds, this.beams, this.domes];
+  /** only: names of the kinds wanted, when not all of them are. */
+  constructor(scene, only) {
+    const all = { patches: [patchGeo, patch, 16, 1], trenches: [trenchGeo, trench, 10, 2], crystals: [crystalGeo, crystal, 14, 0], roots: [rootGeo, root, 40, 0], halos: [haloGeo, halo, 1, 0], holes: [holeGeo, hole, 4, 0], discs: [accretionGeo, accretion, 4, 4], winds: [tornadoGeo, tornado, 2, 5], beams: [beamGeo, beam, 2, 5], domes: [domeGeo, dome, 4, 6], rolls: [rollGeo, roll, 4, 0] };
+    this.all = Object.keys(all).filter(k => only ? only.includes(k) : k !== 'rolls').map(k => { const [g, m, n, o] = all[k]; return this[k] = new Kind(scene, g(), m(), n, o); });
   }
   get meshes() { return this.all.map(k => k.mesh); }
   step(dt) { for (const k of this.all) k.step(dt); }

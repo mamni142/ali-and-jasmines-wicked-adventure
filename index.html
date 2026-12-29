@@ -7,45 +7,58 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="hero-models" content="">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alegreya+Sans:wght@500;700&family=Grenze+Gotisch:wght@600;700&display=swap">
-<link rel="stylesheet" href="ui/style.css">
-<link rel="stylesheet" href="ui/hud.css">
-<link rel="stylesheet" href="ui/inventory.css">
-<link rel="stylesheet" href="ui/talentTree.css">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alegreya+Sans:wght@500;700&family=Grenze+Gotisch:wght@600;700&display=swap" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="dist/style-CYF3QFGU.css">
+<style>/* the first picture needs nothing but this and one image */
+html,body{margin:0;height:100%;background:#0b0714;overflow:hidden}#load{position:fixed;inset:0;z-index:9;overflow:hidden;background:#0b0714;opacity:0;visibility:hidden;transition:opacity .8s,visibility 0s .8s;font-family:"Alegreya Sans","Segoe UI",sans-serif}body.load #load{opacity:1;visibility:visible;transition:none}
+#load img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}#load::after{content:"";position:absolute;inset:0;background:radial-gradient(80vw 60vh at 0 0,#0a0614b8,#0a061400 70%),radial-gradient(70vw 60vh at 0 100%,#0a0614c4,#0a061400 70%)}#load>:not(img){z-index:1}
+#load h1{position:absolute;margin:0;left:clamp(20px,3.4vw,60px);top:clamp(16px,3.6vh,42px);font:600 clamp(44px,5.7vw,92px)/.86 "Grenze Gotisch","Palatino Linotype",Georgia,serif;filter:drop-shadow(0 2px 0 #2a1408) drop-shadow(0 8px 22px #000a)}#load small{display:block;font-size:.42em;margin:0 0 .12em .06em;color:#f0c98a}#load h1 span{display:block;max-width:5.2em;padding-bottom:.12em;background:linear-gradient(#fff0bd 8%,#e9b552 40%,#9c5a1e 58%,#f1c469 74%,#8a4a18);-webkit-background-clip:text;background-clip:text;color:#0000}
+#load p{position:absolute;left:0;right:0;margin:0;text-align:center}#lkey{bottom:clamp(52px,12vh,122px);font:600 clamp(20px,1.9vw,30px)/1.2 "Grenze Gotisch","Palatino Linotype",Georgia,serif;letter-spacing:.05em;color:#ffe7b0;text-shadow:0 2px 3px #000,0 0 18px #ff9a3c;animation:lk 2.2s ease-in-out infinite alternate}#ltxt{bottom:20px;font-size:15px;color:#d9c7ea;text-shadow:0 1px 3px #000}#load .bar{position:absolute;left:0;right:0;bottom:0;width:auto;height:4px;margin:0;border:0;border-radius:0;background:#0a0614a0}#lbar{display:block;height:100%;transform-origin:0 50%;transform:scaleX(.02);transition:transform .35s;background:linear-gradient(90deg,#7a3cff,#c79aff 60%,#fff1c4);box-shadow:0 0 12px #b98cff}@keyframes lk{from{opacity:.45}}@media(max-width:860px){#load h1{right:0;left:0;text-align:center}#load h1 span{max-width:none}}@media(prefers-reduced-motion:reduce){#lkey{animation:none}}
+</style>
+<link rel="modulepreload" href="dist/game-B5MX3TSX.js">
 <script type="importmap">{"imports":{"three":"./vendor/three.webgpu.js","three/webgpu":"./vendor/three.webgpu.js","three/tsl":"./vendor/three.tsl.js"}}</script>
 </head>
 <body class="load">
 <canvas id="view" tabindex="0" aria-label="Game view"></canvas>
-<div id="toast" role="status"></div>
+<div id="toast" role="status"></div><div id="chill" aria-hidden="true"><span>The night gathers</span><i></i></div>
 <div id="hud">
   <div id="loot" aria-hidden="true"></div>
   <div id="float" aria-hidden="true"></div>
   <div id="quest" class="shadow"><h2 id="qh"></h2><p id="qp"></p><div id="pips"></div><div id="relics"></div></div>
-  <div id="boss" class="shadow"><h3>The Hollow Stag</h3><small id="btitle"></small><div id="bbar"><div class="frame"><div class="bar"><i class="lag" id="blag"><u></u></i><i id="bfill"></i><i id="btip"></i><i class="gleam"></i></div><s style="left:65%"><b></b><b></b><u></u></s><s style="left:30%"><b></b><b></b><u></u></s></div></div><div class="bar" id="bpoise" title="Balance"><i></i></div></div>
-  <div id="mapbox"><canvas id="map"></canvas><p id="fps" class="shadow"></p><div id="purse"><i>New</i><span></span><kbd>I</kbd></div></div>
+  <div id="boss" class="shadow"><h3>The Hollow Stag</h3><small id="btitle"></small><div id="bbar"></div><div id="bmarks"></div></div>
+  <div id="mapbox"><canvas id="map"></canvas><p id="fps" class="shadow"></p><div id="purse"><i>New</i><span></span><kbd>I</kbd><button id="tome" type="button" aria-label="The Delver's Chronicle, key J"><svg viewBox="0 0 32 32" aria-hidden="true"><path fill="#7a2c1c" stroke="#e8b85a" stroke-width="1.600" d="M5 5h20a2 2 0 0 1 2 2v20H7a2 2 0 0 1-2-2Z"/><path fill="#f3e2b8" d="M7 24.500h20V28H7.500a1.750 1.750 0 0 1-.5-3.500Z"/><path fill="none" stroke="#e8b85a" stroke-width="1.400" d="M9 8.500h13.500v12.500H9Z"/><path fill="#ffd98a" d="m15.800 9.800 1.600 3.300 3.500.4-2.600 2.400.7 3.500-3.200-1.700-3.100 1.700.6-3.500-2.500-2.400 3.500-.4Z"/></svg><span>J</span></button></div></div>
   <ul id="bless" aria-label="Blessings"></ul>
   <div id="found" role="status"></div>
   <div id="banner" class="shadow"></div>
   <div id="say"></div>
   <div id="act"><kbd>E</kbd><span></span></div>
   <div id="talk" role="dialog" aria-live="polite"><h3></h3><small></small><p></p><b></b></div>
-  <div id="atlas"><canvas width="1180" height="1180"></canvas><p><kbd>Tab</kbd>Close the map</p></div>
+  <div id="atlas"><canvas width="1200" height="860"></canvas><p><kbd>M</kbd>Close the map <i></i> Scroll to zoom, drag to move <i></i> Click a kindled fire to travel</p></div>
   <div id="dock"><div class="orb" id="life" title="Health"><canvas></canvas><span id="htxt"></span><small id="ward"></small></div><div id="mid"><div id="row"></div><div id="slots"></div></div><div class="orb" id="mana" title="Signature Charge"><canvas></canvas><span id="ctxt"></span><svg viewBox="0 0 160 160" aria-hidden="true"><path class="c0" pathLength="100" d="M41.5 128.4A63.5 63.5 0 1 1 118.5 128.4"/><path class="c1" pathLength="100" d="M41.5 128.4A63.5 63.5 0 1 1 118.5 128.4"/><path class="c2" pathLength="100" d="M41.5 128.4A63.5 63.5 0 1 1 118.5 128.4"/><path class="c3" pathLength="100" d="M41.5 128.4A63.5 63.5 0 1 1 118.5 128.4"/></svg><canvas id="flow"></canvas></div></div>
   <div id="xp"><b></b><div><i></i><em></em></div><span></span></div>
 </div>
-<section class="sheet" id="load"><h1><small>Ali and Jasmine's </small>Wicked Adventure</h1><p id="ltxt">Lighting the lanterns</p><div class="bar"><i id="lbar"></i></div></section>
+<section id="load"><img src="ui/title.webp" alt="" fetchpriority="high" decoding="async"><h1><small>Ali and Jasmine's</small><span>Wicked Adventure</span></h1><p id="lkey">Press Any Key to Begin</p><p id="ltxt">Lighting the lanterns</p><div class="bar"><i id="lbar"></i></div></section>
 <section class="sheet" id="title">
   <h1><small>Ali and Jasmine's</small><span>Wicked Adventure</span><svg class="flourish" viewBox="0 0 420 34" aria-hidden="true"><defs><linearGradient id="fg" x1="0" x2="0" y1="0" y2="1"><stop offset=".1" stop-color="#fff0bd"/><stop offset=".45" stop-color="#e2a748"/><stop offset=".62" stop-color="#7d4716"/><stop offset="1" stop-color="#d9a04c"/></linearGradient></defs><g fill="url(#fg)" stroke="#2a1205" stroke-width=".8"><path d="M4 17c52-9 104-8 150-2l22-9 12 11-12 11-22-9C108 25 56 26 4 17Z"/><path d="M416 17c-52-9-104-8-150-2l-22-9-12 11 12 11 22-9c46 6 98 7 150-2Z"/><path d="m210 1 15 16-15 16-15-16Z"/></g><path d="m210 7 9.500 10-9.500 10-9.500-10Z" fill="#8b3cff" stroke="#2a1205"/><path d="m210 7 9.500 10H210Z" fill="#e6c4ff"/><circle cx="182" cy="17" r="3.200" fill="#ff7a24"/><circle cx="238" cy="17" r="3.200" fill="#ff7a24"/></svg></h1>
   <button id="wake" type="button">Press Any Key to Begin</button>
-  <nav aria-label="Main menu"><div id="heroes" role="radiogroup" aria-label="Choose your hero"><button role="radio" data-h="0"><b>Ali</b><span>The wizard</span></button><button role="radio" data-h="1"><b>Jasmine</b><span>The witch</span></button></div><button class="cta" id="play">Enter the Clearing</button><p class="shadow" id="best"></p><button class="shadow" id="replay" type="button">Watch the intro</button></nav>
-  <div class="keys shadow"><span><kbd>WASD</kbd>Move</span><span><kbd>LMB</kbd>Primary</span><span><kbd>RMB</kbd>Signature</span><span><kbd>Space</kbd>Dash</span><span><kbd>Q</kbd>Ultimate</span><span><kbd>1</kbd>to <kbd>4</kbd>Elements</span><span><kbd>E</kbd>Interact</span><span><kbd>I</kbd>Bag</span><span><kbd>K</kbd>Talents</span><span><kbd>Tab</kbd>Map</span><span><kbd>Esc</kbd>Pause</span><span><kbd>M</kbd>Mute</span></div>
+  <nav aria-label="Main menu"><div id="heroes" role="radiogroup" aria-label="Choose your hero"><button role="radio" data-h="0"><b>Ali</b><span>The wizard</span></button><button role="radio" data-h="1"><b>Jasmine</b><span>The witch</span></button><button role="radio" data-h="2"><b>Warrior</b><span>The great blade</span></button><button role="radio" data-h="3"><b>Paladin</b><span>The hammer</span></button></div><button class="cta" id="play">Enter the Clearing</button><p class="shadow" id="best"></p><div id="ties"><button type="button" id="friends"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#e9b65a" stroke="#3a1d08" d="M8.500 11.500a4 4 0 1 0 0-8 4 4 0 0 0 0 8Zm-7 9c0-5 3-7.500 7-7.500s7 2.500 7 7.500Z"/><path fill="#a56bff" stroke="#1c0c36" d="M16.500 11a3.500 3.500 0 1 0-1.800-6.500 6 6 0 0 1-.6 6c.7.300 1.500.5 2.400.5Zm.700 2c-.9 0-1.700.1-2.400.4 1.800 1.400 2.900 3.700 2.900 7.100h5c0-5-2-7.500-5.500-7.500Z"/></svg>Friends<i hidden></i></button><button type="button" id="cloud"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#9fd8ff" stroke="#12304a" d="M7 19a5 5 0 0 1-.6-9.960A6.500 6.500 0 0 1 19 10.200 4.500 4.500 0 0 1 18 19Z"/><path fill="#ffd27a" stroke="#4a2708" d="m12 9 3.500 4H13v4h-2v-4H8.500Z"/></svg>Cloud Save</button></div><div class="small"><button class="shadow" id="setup" type="button">Settings</button><button class="shadow" id="replay" type="button">Watch the intro</button><button class="shadow" id="gore0" data-gore type="button">Gore: Full</button></div></nav>
+  <div id="ready" aria-hidden="true"><i></i><span>Waking the wild lands</span></div>
+  <div class="keys shadow"><span><kbd>WASD</kbd>Move</span><span><kbd>LMB</kbd>Primary</span><span><kbd>RMB</kbd>Signature</span><span><kbd>Space</kbd>Dash</span><span><kbd>Q</kbd><kbd>E</kbd><kbd>R</kbd>Spells</span><span><kbd>F</kbd>Ultimate</span><span><kbd>E</kbd>Interact</span><span><kbd>I</kbd>Bag</span><span><kbd>K</kbd>Talents</span><span><kbd>M</kbd>Map</span><span><kbd>Esc</kbd>Pause</span><span><kbd>N</kbd>Mute</span><span><kbd>J</kbd>Dungeon journal</span><span><kbd>O</kbd>Friends</span></div>
 </section>
 <section id="tree" aria-label="Talents"></section>
 <section id="bag" aria-label="Character and bag"></section>
 <div id="tip" role="tooltip"></div><div id="held" aria-hidden="true"></div>
 <section class="sheet" id="draft"><h2>Choose a relic</h2><p>It stays with you until dawn.</p><div id="cards"></div></section>
-<section class="sheet" id="pause"><h2>Paused</h2><p>Mix elements: hit a foe with one, then another, to set off a reaction.</p><button class="cta" id="resume">Resume</button><button class="link" id="quit">Abandon this run</button></section>
+<section class="sheet" id="pause"><h2>Paused</h2><div class="tabs" role="tablist"><button role="tab" id="tab0" aria-controls="lore" type="button">Effects and combos</button><button role="tab" id="tab1" aria-controls="panel" type="button">Picture and sound</button></div><div id="book"></div><div class="ways"><button class="cta" id="resume">Resume</button><button class="gilt" id="home" type="button">Return to the Haven</button><button class="gilt" id="keepit" type="button">Cloud Save</button><button class="link" id="quit">Save and quit</button></div></section>
 <section class="sheet" id="dead"><h2>The lanterns gutter out</h2><p id="dtxt"></p><div id="stats"></div><button class="cta" id="again">Wake in Askhögen Haven</button></section>
-<script type="module" src="main.js"></script>
+<script type="module">
+// The built game; with ?src in the address the sources run as they are
+const src = new URLSearchParams(location.search).has('src'); if (src) document.querySelector('link[href^=\"dist/style\"]').href = 'ui/all.css';
+// A key pressed while the world is still being built counts: no film then, straight to the menu
+const early = () => { window.early = true; document.querySelector('#lkey').textContent = 'Opening the clearing'; for (const k of ['keydown', 'pointerdown']) removeEventListener(k, early); }; for (const k of ['keydown', 'pointerdown']) addEventListener(k, early);
+window.titleUp = () => { for (const k of ['keydown', 'pointerdown']) removeEventListener(k, early); };
+// The first picture is on the screen before anything heavy begins
+requestAnimationFrame(() => setTimeout(() => src ? import('./main.js') : import('./dist/game-B5MX3TSX.js')));
+</script>
 </body>
 </html>

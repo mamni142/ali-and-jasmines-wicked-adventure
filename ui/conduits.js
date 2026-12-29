@@ -1,9 +1,9 @@
 // What moves in the channels between talents: pulses of the element, sparks that jump off them, and the burst when a point is spent.
 import { rand, TAU } from '../engine/util.js';
-const TINT = [[[255, 236, 190], [255, 138, 40], [230, 52, 10]], [[240, 255, 255], [110, 226, 255], [40, 130, 230]], [[255, 236, 214], [236, 116, 255], [128, 56, 240]]], GOLD = [[255, 250, 226], [255, 206, 106], [214, 120, 26]];
+const TINT = [[[255, 236, 190], [255, 138, 40], [230, 52, 10]], [[240, 255, 255], [110, 226, 255], [40, 130, 230]], [[255, 236, 214], [236, 116, 255], [128, 56, 240]], null, [[246, 250, 255], [120, 160, 255], [44, 70, 235]]], GOLD = [[255, 250, 226], [255, 206, 106], [214, 120, 26]];
 const glow = c => { const s = document.createElement('canvas'); s.width = s.height = 64; const x = s.getContext('2d'), g = x.createRadialGradient(32, 32, 0, 32, 32, 32), f = (v, a) => `rgba(${v},${a})`; g.addColorStop(0, f(c[0], 1)); g.addColorStop(.12, f(c[0], .85)); g.addColorStop(.3, f(c[1], .42)); g.addColorStop(.62, f(c[2], .1)); g.addColorStop(1, f(c[2], 0)); x.fillStyle = g; x.fillRect(0, 0, 64, 64); return s; };
 export class Conduits {
-  constructor(canvas) { this.c = canvas; this.x = canvas.getContext('2d'); this.S = [...TINT, GOLD].map(glow); this.wires = []; this.bits = []; this.rings = []; this.runs = []; this.t = 0; }
+  constructor(canvas) { this.c = canvas; this.x = canvas.getContext('2d'); this.S = TINT.map(c => glow(c || GOLD)); this.wires = []; this.bits = []; this.rings = []; this.runs = []; this.t = 0; }
   layout(w, h) { const k = this.k = Math.min(1.5, devicePixelRatio || 1); this.c.width = Math.round(w * k); this.c.height = Math.round(h * k); this.c.style.width = w + 'px'; this.c.style.height = h + 'px'; this.w = w; this.h = h; }
   /** A wire: where it starts and ends, how much the two talents cover, and the same bend as the engraved channel. */
   wire(id, p, a, b, ra, rb) { const m = (a.y + b.y) / 2, P = []; let L = 0; for (let i = 0; i <= 40; i++) { const t = i / 40, u = 1 - t, x = u * u * u * a.x + 3 * u * u * t * a.x + 3 * u * t * t * b.x + t * t * t * b.x, y = u * u * u * a.y + 3 * u * u * t * m + 3 * u * t * t * m + t * t * t * b.y; if (i) L += Math.hypot(x - P[i - 1].x, y - P[i - 1].y); P.push({ x, y, l: L }); } return { id, p, P, L, a: ra, b: L - rb, state: 0, k: 0, off: rand(90) }; }

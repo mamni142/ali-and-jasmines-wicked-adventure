@@ -5,6 +5,7 @@ import { mass, skin, talus, boulder, smin, smax } from './sculpt.js';
 import { U } from '../engine/shaders.js';
 import { G, S as SP } from '../engine/vfx.js';
 import { rng, noise3, TAU, lerp, clamp, rand } from '../engine/util.js';
+import { BLESSING } from './throne.js';
 import { LAIRS, roadAt, heightAt } from './worldMap.js';
 const { sin, cos, PI, abs, min, max, hypot, sqrt, exp } = Math, STEEL = 0x34333f, SILVER = 0x6a6c7c, BRONZE = 0xb8862e, COPPER = 0xb8693a, range = (n, f) => Array.from({ length: n }, (_, i) => f(i)), round = (rx, rz) => (a, q) => [cos(a) * rx * q, sin(a) * rz * q];
 
@@ -137,7 +138,7 @@ export function defineColossi(kit) {
 }
 
 /* ---------- where they lie, what they say, what they give ---------- */
-const MIN = 600, ICON = { sword: 'M12 2l2 3v9h3v2h-4v4l1 2h-4l1-2v-4H7v-2h3V5z', colossus: 'M12 2l2.6 6.2L21 9l-5 4.2L17.6 20 12 16.4 6.4 20 8 13.2 3 9l6.4-.8z', hand: 'M7 21v-6L4 10l1.6-1L8 12V4h2v7h1V2.500h2V11h1V4h2v9l2-3 1.600 1-3 7v3z', hammer: 'M5 3h14v7h-5.500v11h-3V10H5z', phoenix: 'M12 22c-5-2-7-6-5-11 1 2 2 2.500 3 2.500C8 9 11 6 11 2c4 3 4 6 3.500 9 1.500-.5 2-1.500 2-3 3 6 1 12-4.500 14z', wizard: 'M12 2l4 11h4v2H4v-2h4zM7 17h10l-2 5H9z', ring: 'M12 3a9 9 0 100 18 9 9 0 000-18zm0 2.500a6.500 6.500 0 110 13 6.500 6.500 0 010-13zM11 8h2v3h3v2h-3v3h-2v-3H8v-2h3z' };
+const MIN = 600, ICON = { throne: 'M4 21V9l2 3 1.500-8L10 9l2-7 2 7 2.500-5L18 12l2-3v12h-3v-5H7v5z', sword: 'M12 2l2 3v9h3v2h-4v4l1 2h-4l1-2v-4H7v-2h3V5z', colossus: 'M12 2l2.6 6.2L21 9l-5 4.2L17.6 20 12 16.4 6.4 20 8 13.2 3 9l6.4-.8z', hand: 'M7 21v-6L4 10l1.6-1L8 12V4h2v7h1V2.500h2V11h1V4h2v9l2-3 1.600 1-3 7v3z', hammer: 'M5 3h14v7h-5.500v11h-3V10H5z', phoenix: 'M12 22c-5-2-7-6-5-11 1 2 2 2.500 3 2.500C8 9 11 6 11 2c4 3 4 6 3.500 9 1.500-.5 2-1.500 2-3 3 6 1 12-4.500 14z', wizard: 'M12 2l4 11h4v2H4v-2h4zM7 17h10l-2 5H9z', ring: 'M12 3a9 9 0 100 18 9 9 0 000-18zm0 2.500a6.500 6.500 0 110 13 6.500 6.500 0 010-13zM11 8h2v3h3v2h-3v3h-2v-3H8v-2h3z' };
 export const RELIC_SITES = [
   { id: 'sword', part: 'c_sword', r: 2.3, s: 1.4, cap: 0, c: 0x7fdcff, name: 'The Titan\'s Greatsword', role: 'It was dropped, not planted', say: 'The edge is chipped where it met something harder than a mountain. The other thing is not here.', gain: 'Titan\'s Might', text: '+12% spell power', give: s => { s.dmg *= 1.12; } },
   { id: 'colossus', part: 'c_colossus', r: 2.6, s: 1.5, cap: 0, c: 0xb07aff, name: 'The Sunken Colossus', role: 'Warden of a gate nobody can find', say: 'Under your palm, very slowly, something beats. It counts to nine hundred between each.', gain: 'Astral Insight', text: '+15% cooldown speed', give: s => { s.sigCd /= 1.15; s.artCd = (s.artCd || 1) / 1.15; s.dashCd /= 1.15; } },
@@ -147,6 +148,7 @@ export const RELIC_SITES = [
   { id: 'wizard', part: 'c_wizard', r: 1.9, s: 1.35, cap: 0, c: 0xffd890, name: 'The Elder at the Crossroads', role: 'Whoever he was, the birds like him', say: 'His mouth is open. Travellers have left their guesses in the moss at his feet: "left", "rain", "supper".', gain: 'Windstride', text: '+12% movement speed', give: s => { s.speed *= 1.12; } },
   { id: 'ring', part: 'c_ring', r: 1.3, s: 1.35, cap: 0, c: 0xffe2a0, name: 'The Great Astrolabe', role: 'It measured the sky until the sky moved', say: 'The needle points at you. You step aside. The needle points at you.', gain: 'Written in the Stars', text: '12% less damage taken', give: s => { s.taken *= .88; }, wide: 1 }];
 export class Colossi {
+  who(id) { return id === 'throne' ? BLESSING : this.sites.find(s => s.id === id); }
   constructor(kit) { this.kit = kit; this.sites = RELIC_SITES; for (const s of RELIC_SITES) s.x = s.z = 1e4; this.on = new Map(); this.arc = 2; this.flare = null; }
   /** Beside a road, in its own country, nothing before it that would hide it. */
   sow({ solid, houses, tile, taken, free, tall, open, wares }) {
@@ -160,17 +162,19 @@ export class Colossi {
   near(P) { return this.sites.find(s => hypot(P.x - s.x, P.z - s.z) < s.r * s.s + 2.7); }
   reset() { this.on.clear(); this.draw(); }
   /** What the carried blessings do to the numbers (called when the gear is summed). */
-  bless(stats) { for (const [id] of this.on) this.sites.find(s => s.id === id).give?.(stats); }
+  bless(stats) { for (const [id] of this.on) this.who(id).give?.(stats); }
+  /** Carry something away from it for a while; at most two at a time. */
+  grant(g, s) { if (!this.on.has(s.id) && this.on.size >= 2) this.on.delete([...this.on].sort((a, b) => a[1] - b[1])[0][0]); this.on.set(s.id, s.min || MIN); g.gear.apply(); this.draw(g); }
   touch(g, s) {
     const P = g.player, fx = g.fx, c = s.c; if (!this.on.has(s.id) && this.on.size >= 2) this.on.delete([...this.on].sort((a, b) => a[1] - b[1])[0][0]); this.on.set(s.id, MIN); g.gear.apply(); this.flare = { s, t: 0 }; g.sound.play('relic'); g.sound.play('chime'); g.rig.shake(.1); this.draw(g);
     fx.light(s.x, 2.2, s.z + 1.2, c, 40, 1.6); fx.wave(s.x, s.z, 7, 1.2, c, .7); fx.decal(G.SIGIL, s.x, s.z, s.r * 1.7, 2.2, c); fx.decal(G.SIGIL, P.x, P.z, 2, 1.4, c); g.hud.callout(P.x, 2.5, P.z, s.gain, '#ffe3a0');
     for (let i = 0; i < 40; i++) g.after(i * .02, () => { const a = i * .8, r = s.r * (1.2 - i * .012); fx.embers(s.x + cos(a) * r, .2 + i * .1, s.z + sin(a) * r, 2, i % 3 ? c : 0xffffff, { speed: .4, up: 1.8, g: -.3, life: 1.3, size: rand(.024, .046), drag: .8 }); }); for (let i = 0; i < 18; i++) g.after(.5 + i * .03, () => { const t = i / 18; fx.embers(lerp(s.x, P.x, t), 2.4 - t * 1.2, lerp(s.z, P.z, t), 2, c, { speed: .3, up: .5, g: -.1, life: .8, size: .034, drag: .8 }); });
   }
   draw(g) {
-    const el = this.el ||= document.querySelector('#bless'); if (!el) return; el.innerHTML = [...this.on].map(([id]) => { const s = this.sites.find(q => q.id === id); return `<li style="--c:#${s.c.toString(16).padStart(6, '0')}" data-b="${id}" title="${s.text}"><i><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${ICON[id]}"/></svg></i><span><b>${s.gain}</b>${s.text}</span><time></time></li>`; }).join(''); this.shown = -1;
+    const el = this.el ||= document.querySelector('#bless'); if (!el) return; el.innerHTML = [...this.on].map(([id]) => { const s = this.who(id); return `<li style="--c:#${s.c.toString(16).padStart(6, '0')}" data-b="${id}" title="${s.text}"><i><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${ICON[id]}"/></svg></i><span><b>${s.gain}</b>${s.text}</span><time></time></li>`; }).join(''); this.shown = -1;
   }
   update(dt, t, g, fx, px, pz) {
-    if (this.on.size && g?.state === 'play' && g.stopT <= 0) { let gone = false; const P = g.player; for (const [id, left] of this.on) { const s = this.sites.find(q => q.id === id), n = left - dt; if (n <= 0) { this.on.delete(id); gone = true; } else this.on.set(id, n); if (!P.dead) { if (s.regen && g.charge < 100) g.charge = min(100, g.charge + s.regen * dt); if (s.heal) P.hp = min(P.max, P.hp + P.max * s.heal * dt); } } if (gone) { g.gear.apply(); this.draw(g); } const sec = Math.floor(t); if (sec !== this.shown && this.el) { this.shown = sec; for (const li of this.el.children) { const n = this.on.get(li.dataset.b) || 0; li.style.setProperty('--k', n / MIN); li.lastElementChild.textContent = n > 60 ? Math.ceil(n / 60) + ' min' : Math.ceil(n) + ' s'; } } }
+    if (this.on.size && g?.state === 'play' && g.stopT <= 0) { let gone = false; const P = g.player; for (const [id, left] of this.on) { const s = this.who(id), n = left - dt; if (n <= 0) { this.on.delete(id); gone = true; } else this.on.set(id, n); if (!P.dead) { if (s.regen && g.charge < 100) g.charge = min(100, g.charge + s.regen * dt); if (s.heal) P.hp = min(P.max, P.hp + P.max * s.heal * dt); } } if (gone) { g.gear.apply(); this.draw(g); } const sec = Math.floor(t); if (sec !== this.shown && this.el) { this.shown = sec; for (const li of this.el.children) { const n = this.on.get(li.dataset.b) || 0; li.style.setProperty('--k', n / (this.who(li.dataset.b).min || MIN)); li.lastElementChild.textContent = n > 60 ? Math.ceil(n / 60) + ' min' : Math.ceil(n) + ' s'; } } }
     if (!fx) return; const s = this.sites.find(q => abs(q.x - px) < 17 && abs(q.z - pz) < 15); if (!s) return; const k = s.s, on = (n, x, y, z, c, o) => { if (Math.random() < dt * n) fx.embers(s.x + x * k, y * k, s.z + z * k, 1, c, o); }, up = { speed: .15, up: .5, g: -.06, life: rand(1.6, 2.8), size: rand(.014, .03), drag: .5 };
     if (s.id === 'sword') { on(9, rand(-1.6, 1.6), rand(.2, 2.6), rand(-1, 1.4), Math.random() < .3 ? 0xffffff : 0x8fe8ff, { ...up, up: rand(-.2, .4) }); if (Math.random() < dt * .8) fx.sprite(SP.SMOKE, s.x + rand(-1.6, 1.6), .3, s.z + rand(0, 1.6), 1, 2.4, 0x9cc8e8, { vx: rand(-.3, .3), vy: .06, grow: .7, a: .12 }); }
     else if (s.id === 'colossus') { const a = rand(TAU), r = rand(.4, 1.5); on(14, -.3 + cos(a) * r, 1.4 + sin(a) * r, 1.3, Math.random() < .35 ? 0xffe2a0 : 0xb07aff, { ...up, speed: .3, up: rand(-.1, .6) }); const w = Math.floor(t / 3.2); if (w !== this.beat) { this.beat = w; fx.light(s.x - .3, 1.5, s.z + 1.7, 0xb07aff, 16, 1.5); } }

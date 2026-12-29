@@ -1,5 +1,5 @@
 // Jasmine the witch: same skeleton as Ali, so every spell animation carries over, plus long simulated hair.
-import { lathe, tube, blob, block, ring, piece as P, part, compile, leaf } from './sculpt.js';
+import { lathe, tube, blob, block, ring, piece as P, part, compile, leaf, seam } from './sculpt.js';
 import { hood, embersEyes, limb, hand, boot, foot } from './anatomy.js';
 import { TAU, clamp, smooth, lerp, noise3, rng } from '../engine/util.js';
 import { poseWizard, guardPlate } from './wizard.js';
@@ -27,7 +27,8 @@ export const buildWitch = (COWL = cowl()) => compile([
     P(tube([[-.05, .418, .032], [-.028, .366, .091], [0, .345, .102], [.028, .366, .091], [.05, .418, .032]], .003, 14, 5), GOLD2), P(blob(.0105, .015, .008, 1), 0xffffff, { dye: 1, glow: 1.3, at: [0, .332, .107] })
   ]),
   part('cloak', 'body', [0, .02, -.012], [ // overskirt train
-    P(lathe([[.425, -.72], [.365, -.5], [.252, -.2], [.126, .03]], 52, 18, { n: 7, fold: t => .12 * (1 - t) ** 1.1, arc: [1.15, TAU - 1.15], hem: (a, t) => (1 - t) ** 3 * cos(a * 7) * .035 }), DEEP, { c2: CLOTH2, dye: 1 }), P(lathe([[.411, -.717], [.351, -.5], [.238, -.2], [.113, .02]], 52, 18, { n: 7, fold: t => .12 * (1 - t) ** 1.1, arc: [1.16, TAU - 1.16], hem: (a, t) => (1 - t) ** 3 * cos(a * 7) * .035 }), 0x1b0d28, { c2: 0x43265a }), P(ring(.425, -.72, .0075, { n: 7, f: .12, seg: 52, arc: [1.15, TAU - 1.15], hem: a => cos(a * 7) * .035 }), GOLD, { c2: GOLD2 })
+    P(lathe([[.425, -.72], [.365, -.5], [.252, -.2], [.126, .03]], 52, 18, { n: 7, fold: t => .12 * (1 - t) ** 1.1, arc: [1.15, TAU - 1.15], hem: (a, t) => (1 - t) ** 3 * cos(a * 7) * .035 }), DEEP, { c2: CLOTH2, dye: 1 }), P(lathe([[.411, -.717], [.351, -.5], [.238, -.2], [.113, .02]], 52, 18, { n: 7, fold: t => .12 * (1 - t) ** 1.1, arc: [1.16, TAU - 1.16], hem: (a, t) => (1 - t) ** 3 * cos(a * 7) * .035 }), 0x1b0d28, { c2: 0x43265a }), P(ring(.425, -.72, .0075, { n: 7, f: .12, seg: 52, arc: [1.15, TAU - 1.15], hem: a => cos(a * 7) * .035 }), GOLD, { c2: GOLD2 }),
+    ...[-.05, .05].map(d => P(seam([[.425, -.72], [.365, -.5], [.252, -.2], [.126, .03]], 18, TAU / 2 + d, .0048, { n: 7, fold: t => .12 * (1 - t) ** 1.1, hem: (a, t) => (1 - t) ** 3 * cos(a * 7) * .035 }), GOLD, { c2: GOLD2 }))
   ], { dir: 'down', L: .72, over: 2, chain: { k: 62, c: 6.2, g: .7, soft: .5, fwd: .06, side: .5, kick: .75, top: -.3 } }),
   part('mantle', 'body', [0, .33, 0], [
     P(lathe([[.262, -.09], [.243, -.015], [.19, .055], [.105, .105], [.075, .14]], 60, 12, { n: 6, fold: t => .02 * (1 - t), sz: .84, hem: (a, t) => (1 - t) ** 2 * (cos(a) * -.05 - cos(a * 2) * .016) }), DEEP, { c2: CLOTH2, dye: 1 }), P(ring(.262, -.09, .0072, { n: 6, f: .02, seg: 72, rad: 8, sz: .84, hem: a => cos(a) * -.05 - cos(a * 2) * .016 }), GOLD, { c2: GOLD2 }), P(ring(.1, .11, .03, { seg: 28, n: 6, f: .07 }), CLOTH, { c2: 0xdedede, dye: 1 }), ...[...Array(30)].map((_, i) => { const a = (i + .5) * TAU / 30, k = .262 * (1 + .02 * cos(a * 6)); return P(blob(.006, .0125, .006, 1), GOLD, { c2: GOLD2, at: [sin(a) * k, -.107 - cos(a) * .05 - cos(a * 2) * .016, cos(a) * k * .84] }); }), ...both(s => guardPlate(s, .118, .176, .062, .5, 0x2b1020, 0x7c3a50)), ...both(s => P(tube([[s * .026, .04, .176], [s * .075, .014, .182], [s * .125, .03, .164]], .0036, 14, 6), GOLD, { c2: GOLD2 }))], { dir: 'down', L: .3 }),
