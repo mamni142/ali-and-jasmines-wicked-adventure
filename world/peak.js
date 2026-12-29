@@ -44,7 +44,8 @@ const bank = (x, z) => { const u = (x + 24) * .987 - (z + 246.5) * -.159, v = (z
 /** The rock itself, without the bridges. */
 export function rockAt(x, z) {
   let s = 0, w = 0, dm = 99; for (const e of local(x, z).e) { to(e, x, z); const d = hit.d, o = Math.max(0, d), k = (1 + Math.max(0, -d) ** 2) / (.03 + o * o * o); let y = hit.y; if (e.go) { dm = Math.min(dm, d); y += e.rim ? 6.5 * smooth(.8, 4.5, d) - 34 * smooth(6, 22, d) : smooth(.7, 9, d) * lerp(-17, 9, smooth(-.35, .5, hit.n)); } s += y * k; w += k; }
-  const wild = smooth(.9, 6, dm), r = 1 - Math.abs(noise3(x * .13, 5, z * .13)) * 2, r2 = 1 - Math.abs(noise3(x * .34, 8, z * .34)) * 2; return s / w + wild * (r * 2.6 + r2 * 1.1 + noise3(x * .9, 2, z * .9) * .35) + (1 - wild) * (noise3(x * .21, 7, z * .21) * .07 + drift(x, z, dm)) + bank(x, z);
+  const wild = smooth(.9, 6, dm), r = 1 - Math.abs(noise3(x * .13, 5, z * .13)) * 2, r2 = 1 - Math.abs(noise3(x * .34, 8, z * .34)) * 2; let top = s / w + wild * (r * 2.6 + r2 * 1.1 + noise3(x * .9, 2, z * .9) * .35) + (1 - wild) * (noise3(x * .21, 7, z * .21) * .07 + drift(x, z, dm)) + bank(x, z);
+  /* under a flight of steps the ground keeps just below the treads, however broad the terrace at its head */ for (const e of local(x, z).e) if (e.s) { to(e, x, z); const k = smooth(1.3, .3, hit.d) * smooth(0, .06, hit.t) * smooth(1, .97, hit.t); if (k > 0) top = lerp(top, hit.y - .06, k); } return top;
 }
 /** What one stands on: the ice of a bridge where there is one. */
 export function bridgeAt(x, z) { let y = -1e3; for (const e of local(x, z).b) { to(e, x, z); if (hit.d < .35) y = Math.max(y, hit.y + arch(hit.t)); } return y; }

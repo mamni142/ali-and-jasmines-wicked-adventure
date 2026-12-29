@@ -101,23 +101,26 @@ function lanes(x, z, L, w) { let m = 1e9, e = 1e9; for (const s of L) { const q 
 /** Distance to the nearest road, counted from where its paving is solid. */
 export const roadDist = (x, z) => lanes(x, z, segs, broad(Math.hypot(x, z)))[0];
 const smin = (a, b, k) => { const h = clamp(.5 + (b - a) / k * .5); return lerp(b, a, h) - k * h * (1 - h); };
-const N = 488, C = SIZE / (N - 1), sd = new Float32Array(N * N), rd = new Float32Array(N * N), bio = [new Float32Array(N * N), new Float32Array(N * N), new Float32Array(N * N)];
+const RIM = HALF - 15, N = 488, C = SIZE / (N - 1), sd = new Float32Array(N * N), rd = new Float32Array(N * N), bio = [new Float32Array(N * N), new Float32Array(N * N), new Float32Array(N * N)];
 const SEATS = [[[-47, -60, 43], [-62, -50, 29], [-30, -66, 22]], [[52, -58, 43], [66, -46, 29], [36, -66, 22]], [[66, 28, 40], [54, 46, 25], [78, 16, 26]]].map(moved); // each sight lies in the country it belongs to
 ['frost', 'storm', 'astral'].forEach((c, b) => { for (const s of SIGHTS) if (s.land === c) SEATS[b].push([s.x, s.z, s.r + 7]); });
+/* and the open country behind each of them, out to the end of the world */
+SEATS[0].push([-142, -128, 62], [-60, -158, 44], [-168, -62, 36]); SEATS[1].push([142, -128, 62], [62, -158, 44], [170, -62, 38]); SEATS[2].push([168, 22, 46], [150, 78, 44]);
 /** The heart of the old autumn wood, and how far its colours reach. */
 export const [WOODX, WOODZ] = place(-61, 24), WOOD = 45;
 export const wooded = (x, z) => Math.min(Math.hypot(x - WOODX, z - WOODZ), ...SIGHTS.map(s => s.land === 'autumn' ? Math.hypot(x - s.x, z - s.z) + 30 : 1e3));
 const TL = 16, cells = new Map(), local = (i, j) => { const I = i / TL | 0, J = j / TL | 0, k = J * 64 + I; let L = cells.get(k); if (!L) { const x = (I + .5) * TL * C - HALF, z = (J + .5) * TL * C - HALF, D = segs.map(s => seg(s, x, z)), m = Math.min(...D) + TL * C * 1.5 + 5; cells.set(k, L = segs.filter((s, n) => D[n] < m)); } return L; }; // only the stretches that can be nearest in this square
 for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
   const x = i * C - HALF, z = j * C - HALF, k = j * N + i, r = Math.hypot(x, z), rough = noise3(x * .11, 3, z * .11) * 1.7 + noise3(x * .31, 9, z * .31) * .6, w = broad(r), [q, e] = lanes(x, z, local(i, j), w);
-  rd[k] = q; let d = e; for (const [a, b, R] of DISCS) { const far = d + 4 + R, X = x - a, Z = z - b, l = X * X + Z * Z; if (far > 0 && l < far * far) d = smin(d, Math.sqrt(l) - R, 4); } d += rough * smooth(22, 30, r); sd[k] = Math.min(r - 20.5, d);
+  rd[k] = q; let d = e; for (const [a, b, R] of DISCS) { const far = d + 4 + R, X = x - a, Z = z - b, l = X * X + Z * Z; if (far > 0 && l < far * far) d = smin(d, Math.sqrt(l) - R, 4); } d += rough * smooth(22, 30, r);
+  /* open country from the clearing's own ring of hills to the end of the world: whatever still stands in the way is an isle one can walk round */ d = smin(d, Math.max(Math.abs(x) - RIM, z - RIM, -181 - z, 34 - r) + rough * 1.4, 3); sd[k] = Math.min(r - 20.5, d);
   let hall = 1e9; for (const k of KEEPS) hall = Math.min(hall, (x - k.x) ** 2 + (z - k.z) ** 2); hall = Math.sqrt(hall); // under a castle's own floors no country lies: no snow to melt in the hall
   SEATS.forEach((S, b) => { let w = 0; for (const [a, c, R] of S) { const X = x - a, Z = z - c, l = X * X + Z * Z, e = R + 14; if (l < e * e) w = Math.max(w, smooth(R + 6, R - 5, Math.sqrt(l) + rough * 2.6)); } bio[b][k] = w * smooth(7.5, 11, hall); });
 }
 const at = (f, x, z) => { const u = clamp((x + HALF) / C, 0, N - 1.001), v = clamp((z + HALF) / C, 0, N - 1.001), i = u | 0, j = v | 0, a = u - i, b = v - j, k = j * N + i; return (f[k] * (1 - a) + f[k + 1] * a) * (1 - b) + (f[k + N] * (1 - a) + f[k + N + 1] * a) * b; };
 /** Groves and crags standing inside the open country, clear of roads, wells and seats. */
 const TARNS = moved([[-57, -52, 7.5], [-37.5, -51, 6.4], [-33, -69.5, 6]]);
-export const ISLES = []; { const R = rng(733), H2 = HEARTS; for (let n = 0; n < 64000 && ISLES.length < 215; n++) { const x = (R() - .5) * (SIZE - 20), z = (R() - .5) * (SIZE - 20), r = 1.7 + R() * 1.9; if (Math.hypot(x, z) < 34 || at(sd, x, z) > -r - 2.6 || at(rd, x, z) < r + 3.6 || Math.hypot(x - TOWN.x, z - TOWN.z) < TOWN.r + 7 || H2.some(h => Math.hypot(x - h.x, z - h.z) < h.r + r - 1) || CLEARINGS.some(s => Math.hypot(x - s.x, z - s.z) < s.r + r) || near(x, z, r) || TARNS.some(t => Math.hypot(x - t[0], z - t[1]) < t[2] + r) || ISLES.some(q => Math.hypot(x - q[0], z - q[1]) < q[2] + r + 4)) continue; ISLES.push([x, z, r]); }
+export const ISLES = []; { const R = rng(733), H2 = HEARTS; for (let n = 0; n < 64000 && ISLES.length < 400; n++) { const x = (R() - .5) * (SIZE - 20), z = (R() - .5) * (SIZE - 20), r = 1.7 + R() * 1.9 + Math.max(0, R() - .72) * 13; if (Math.hypot(x, z) < 40 || at(sd, x, z) > -r - 2.6 || at(rd, x, z) < r + 3.6 || Math.hypot(x - TOWN.x, z - TOWN.z) < TOWN.r + 7 || H2.some(h => Math.hypot(x - h.x, z - h.z) < h.r + r - 1) || CLEARINGS.some(s => Math.hypot(x - s.x, z - s.z) < s.r + r) || near(x, z, r) || TARNS.some(t => Math.hypot(x - t[0], z - t[1]) < t[2] + r) || ISLES.some(q => Math.hypot(x - q[0], z - q[1]) < q[2] + r + 4)) continue; ISLES.push([x, z, r]); }
   for (const [a, b, r] of ISLES) { const cell = v => clamp(Math.round((v + HALF) / C), 0, N - 1); for (let j = cell(b - r - 5); j <= cell(b + r + 5); j++) for (let i = cell(a - r - 5); i <= cell(a + r + 5); i++) { const x = i * C - HALF, z = j * C - HALF, d = Math.hypot(x - a, z - b), k = j * N + i; if (d < r + 5) sd[k] = Math.max(sd[k], r - d + noise3(x * .5, 6, z * .5) * .5); } } }
 export const isle = (x, z) => ISLES.some(q => (x - q[0]) ** 2 + (z - q[1]) ** 2 < (q[2] + 1.6) ** 2);
 /** Signed distance to the edge of the walkable land; negative on it. */

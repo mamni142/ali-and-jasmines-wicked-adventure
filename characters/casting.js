@@ -6,6 +6,10 @@ import { TAU, clamp, lerp } from '../engine/util.js';
 import { place } from './locomotion.js';
 import { PREMULT } from '../engine/shaders.js';
 
+/* The blow itself: it gathers, is fastest as it lands, runs on past its mark and swings back to it. */
+const blow = (T, D, W) => { const u = (T - D) / W; if (u <= 0) return 0; if (u < 1) return u * u * (3 - 2 * u) + .8 * (u * u * u - u * u); const s = T - D - W, v = .8 / W; return 1 + v / 17 * Math.sin(17 * s) * Math.exp(-11 * s); };
+/** How much further the body goes into a blow than it was first drawn: hips and spine lead, the hands stay where they aim. */
+const DEEP = { ht: 1.3, bt: 1.24, ln: 1.24, hz: 1.35, hy: 1.12 };
 const out3 = t => 1 - (1 - t) ** 3, io2 = t => t < .5 ? 2 * t * t : 1 - 2 * (1 - t) ** 2;
 /** draw, sweep, how long the finished gesture is held before it settles. [drawn, released] per channel:
  *  hy by body turn · ln lean · hz hy shift of the hips · a r y hand (angle from the aim line, reach, height over the chest) · p t staff heading and tilt from upright
@@ -35,6 +39,7 @@ const CASTS = [
   /* 19 flung out in a circle */ { m: 1, D: .14, W: .15, H: .12, k: { ht: [-.55, .5], bt: [-.6, .6], ln: [.04, .16], hz: [-.04, .1], hy: [-.05, -.1], a: [-1.2, .5], r: [.36, .46], y: [0, .12], p: [-2.7, 1.4], t: [1.5, 1.2] } },
   /* 20 driven down on its heel, head up */ { m: 1, D: .16, W: .12, H: .3, k: { ht: [-.05, .02], bt: [-.08, .03], ln: [-.18, .24], hz: [-.04, .06], hy: [.05, -.2], a: [-.12, -.1], r: [.4, .42], y: [.42, .0], p: [0, 0], t: [.02, .04] } }
 ];
+for (const c of CASTS) for (const n in DEEP) if (c.k[n]) c.k[n] = c.k[n].map(v => v * (c.m && n !== 'hz' ? 1 + (DEEP[n] - 1) * .6 : DEEP[n]));
 for (const c of CASTS) if (c.m) Object.assign(c.k, { lx: [-1, -1], lz: [.2, .2], le: [-.8, -.8], g: [1, 1], f: [0, 0] });
 /** The older gesture whose cloth, hover and light each one borrows. */
 export const BASE = [0, 1, 2, 3, 4, 5, 4, 2, 2, 3, 0, 1, 4, 0, 4, 0, 0, 1, 3, 0, 2];
@@ -51,7 +56,7 @@ export class Cast {
   step(dt) {
     if (this.t > 5) { this.w *= Math.exp(-14 * dt); if (this.w < .004) this.w = 0; this.fl *= Math.exp(-9 * dt); return; }
     const { D, W, H, k } = CASTS[this.kind], t = this.t += dt, d = out3(clamp(t / D)), q = Math.max(0, t - D - W - H); this.w = q > 0 ? (1 + 9 * q) * Math.exp(-9 * q) : lerp(this.w0, 1, d); // critically damped home
-    for (const n in k) { const T = t + (LEAD[n] || 0), [x, y] = k[n]; this.v[n] = T < D ? lerp(this.v0[n], x, out3(T / D)) : x + (y - x) * io2(clamp((T - D) / (W * 1.25))) * 1.087; } // passes the target on the release and glides a little beyond
+    for (const n in k) { const T = t + (LEAD[n] || 0), [x, y] = k[n]; this.v[n] = T < D ? lerp(this.v0[n], x, out3(T / D)) : x + (y - x) * blow(T, D, W); } // passes the target on the release and glides a little beyond
     this.fl = t < D + W ? clamp(t / (D + W)) ** 1.5 : Math.exp(-5 * Math.max(0, q)); if (this.w < .004) { this.w = 0; this.t = 9; }
   }
 }

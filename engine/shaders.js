@@ -59,6 +59,7 @@ export const U = {
   flash: uniform(0),           // sheet lightning far away, 0..1
   beam: uniform(new THREE.Vector4(1, .8, .5, 0)), beamAt: uniform(new THREE.Vector2()), // light slanting through the air: colour, strength, and where the picture stands in the world
   lure: uniformArray([...Array(5)].map(() => new THREE.Vector4(0, 0, 1, 0)), 'vec4'), lureC: uniformArray([...Array(5)].map(() => new THREE.Vector4()), 'vec4'), // the nearest things of magic: x, z, 1/reach and the light they throw on all around them
+  sunny: uniform(0),           // how much richer the light lies in the gaps between leaves and clouds; 0 on Low and Medium
   gust: uniform(0),            // a passing gust of wind, 0..1
   rim: uniform(new THREE.Color(.6, .55, .6)), // the light of the country as it catches on outlines: sun and sky together
   power: uniform(0)            // plaza rune brightness
@@ -71,7 +72,7 @@ export const knee = (c, k = float(1), at = .5, room = .42) => { const l = max(ma
 export const indoors = p => { const q = p.sub(U.house.xy); return step(abs(q.x.mul(U.houseTurn.x).sub(q.y.mul(U.houseTurn.y))), U.house.z.add(.3)).mul(step(abs(q.x.mul(U.houseTurn.y).add(q.y.mul(U.houseTurn.x))), U.house.w.add(.3))).mul(U.houseCut.z); };
 export const canopy = Fn(([P]) => {
   const W = P.toVar(), n = drift(W).toVar(), c = vec3(1).toVar(); If(U.open.lessThan(1), () => { c.assign(shade(W, n)); });
-  If(U.open.greaterThan(0), () => { c.assign(mix(c, mix(vec3(.6, .6, .92), vec3(1.24, 1.18, 1.1), smoothstep(.41, .6, n.x.mul(.72).add(n.y.mul(.28)))), U.open)); }); return c.mul(lures(W)); });
+  If(U.open.greaterThan(0), () => { c.assign(mix(c, mix(vec3(.6, .6, .92), vec3(1.24, 1.18, 1.1).mul(vec3(.3, .27, .24).mul(U.sunny).add(1)), smoothstep(.41, .6, n.x.mul(.72).add(n.y.mul(.28)))), U.open)); }); return c.mul(lures(W)); });
 /** Wells, seats, lamps and crystals tint whatever stands near them, stone and cloth alike, as real lamps would, at the price of a few additions. */
 const lures = W => { const c = vec3(1).toVar(); for (let i = 0; i < 5; i++) { const l = U.lure.element(i), v = W.xz.sub(l.xy).mul(l.z).toVar(), q = dot(v, v).toVar(); If(q.lessThan(1), () => { const k = sqrt(q).oneMinus(); c.addAssign(U.lureC.element(i).xyz.mul(k.mul(k)).mul(W.y.mul(-.16).add(1).max(.25))); }); } return c; }; // out of a lamp's reach it costs one comparison
 /** Broad and fine leaf shade, sliding slowly; under open sky the same drift is cloud over the moon. */
@@ -83,7 +84,7 @@ export const SHADE = { on: uniform(0), at: uniform(new THREE.Vector2()), span: u
     const old = renderer.getRenderTarget(); renderer.setRenderTarget(this.rt); this.quad.render(renderer); renderer.setRenderTarget(old);
   } };
 const drifting = q => { const t = U.time, sway = vec2(sin(t.mul(.6)).mul(.06), sin(t.mul(.47).add(1)).mul(.05)); return vec2(texture(noiseTex, q.mul(.03).add(vec2(t.mul(.0032), t.mul(.0014)))).level(float(0)).r, texture(noiseTex, q.add(sway.mul(3)).mul(vec2(.125, .16)).add(vec2(t.mul(.004), 0))).level(float(0)).g); };
-const shade = (W, n) => { return mix(vec3(1.05, 1, .95), mix(vec3(.42, .39, .76), vec3(1.3, 1.15, .92), smoothstep(.44, .58, n.x.mul(.55).add(n.y.mul(.45)))), smoothstep(5, 11.5, length(W.xz)).mul(.55).add(.45)); }; // open in the arena, deep around its rim
+const shade = (W, n) => { return mix(vec3(1.05, 1, .95), mix(vec3(.42, .39, .76), vec3(1.3, 1.15, .92).mul(vec3(.42, .33, .2).mul(U.sunny).add(1)), smoothstep(.44, .58, n.x.mul(.55).add(n.y.mul(.45)))), smoothstep(5, 11.5, length(W.xz)).mul(.55).add(.45)); }; // open in the arena, deep around its rim
 /** One wind for everything that grows: broad waves rolling over the clearing along U.windDir, 0 in the lull and 1 on the crest. */
 export const windAt = xz => { const T = U.time, D = U.windDir, q = dot(xz, D), k = texture(noiseTex, xz.mul(.0165).sub(D.mul(T.mul(.017)))).level(float(0)), n = k.r, m = k.g; return smoothstep(.25, 1, sin(q.mul(.46).sub(T.mul(2)).add(n.mul(6.5))).mul(.5).add(.5)).mul(smoothstep(.34, .6, m)); };
 export const PREMULT = { transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendEquation: THREE.AddEquation, fog: false, toneMapped: true };

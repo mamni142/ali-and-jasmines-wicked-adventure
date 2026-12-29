@@ -14,7 +14,7 @@ const slide = (o, nx, nz) => { if (o.vx !== undefined) { const v = o.vx * nx + o
 /** Move a body of radius r out of everything; a few rounds, so it settles in corners instead of trembling there. */
 export function settle(o, r, solids, extra) {
   for (let n = 0; n < 4; n++) {
-    let hit = false; for (let k = 0; k < solids.length + extra.length; k++) { const c = k < solids.length ? solids[k] : extra[k - solids.length]; if (c.alive === false || c.y1 !== undefined && ((o.fy || 0) < c.y0 || (o.fy || 0) >= c.y1)) continue; const dx = o.x - c.x, dz = o.z - c.z, m = c.r + r; if (dx * dx + dz * dz >= m * m) continue; const d = gap(c, o.x, o.z) - r; if (d < -1e-4) { o.x -= out.x * d; o.z -= out.z * d; slide(o, out.x, out.z); hit = true; } }
+    let hit = false; for (let k = 0; k < solids.length + extra.length; k++) { const c = k < solids.length ? solids[k] : extra[k - solids.length]; if (c.alive === false || c.y1 !== undefined && ((o.fy || 0) < c.y0 || (o.fy || 0) >= c.y1)) continue; const dx = o.x - c.x, dz = o.z - c.z, m = c.r + r; if (dx * dx + dz * dz >= m * m) continue; const d = gap(c, o.x, o.z) - r + (o.heroes && !c.box && !c.cap && !c.wall ? Math.min(.17, c.r * .24) : 0); /* a hero brushes past what is round */ if (d < -1e-4) { o.x -= out.x * d; o.z -= out.z * d; slide(o, out.x, out.z); hit = true; } }
     if (!hit) return;
   }
 }
