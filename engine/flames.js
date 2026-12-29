@@ -60,9 +60,9 @@ function tearMaterial() {
   m.colorNode = Fn(() => {
     const v = G.y, dir = normalize(G.xz.add(1e-4)), right = normalize(vec2(V.z, V.x.negate())), n = normalize(vec3(dir.x, v.sub(.32).mul(.9), dir.y)), face = dot(n, V).clamp(0, 1), side = dot(dir, right), s0 = D.y.mul(9), core = D.w;
     const n1 = nz(vec2(side.mul(.16).add(s0), v.mul(.34).sub(T.mul(.66)))).toVar(), n2 = nz(vec2(side.mul(.36).add(n1.g.sub(.5).mul(.3)).sub(s0), v.mul(.75).sub(T.mul(1.25)))).toVar(), n3 = nz(vec2(side.mul(.9).add(n2.r.sub(.5).mul(.3)), v.mul(1.5).sub(T.mul(2.1)).add(s0))).g, turb = n1.r.mul(.5).add(n2.g.mul(.34)).add(n3.mul(.16)).sub(.5);
-    const k = face.pow(.8).mul(.95).add(turb.mul(2.1).mul(smoothstep(.02, .55, v))).sub(v.pow(1.3).mul(.62)).sub(.06).toVar(), body = smoothstep(.06, .34, k).mul(smoothstep(0, .1, v)), heat = k.mul(.62).add(v.oneMinus().pow(1.6).mul(.5)).add(turb.mul(.55)).add(core.mul(.16));
+    const k = face.pow(.8).mul(.95).add(turb.mul(2.1).mul(smoothstep(.02, .55, v))).sub(v.pow(1.3).mul(.62)).sub(.06).toVar(), /* the skin of a flame has no edge: it thins out to nothing, and its foot is lost in the embers */ body = smoothstep(.03, .52, k.add(n3.sub(.5).mul(.22))).mul(smoothstep(-.02, .2, v.add(turb.mul(.22)))), heat = k.mul(.62).add(v.oneMinus().pow(1.6).mul(.5)).add(turb.mul(.55)).add(core.mul(.16));
     const tone = mix(mix(mix(vec3(.03, .012, .012), mix(vec3(.5, .018, .002), vec3(1.45, .17, .006), smoothstep(.12, .36, heat)), smoothstep(.02, .17, heat)), vec3(1.9, .6, .04), smoothstep(.34, .62, heat)), vec3(2.3, 1.75, .92), smoothstep(.68, .98, heat));
-    return vec4(tone.mul(body), body.mul(mix(float(.74), float(.62), core)));
+    return vec4(tone.mul(body).mul(1.14), body.mul(mix(float(.7), float(.6), core)));
   })();
   return m;
 }

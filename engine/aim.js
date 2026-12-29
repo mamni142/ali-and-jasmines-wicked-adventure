@@ -2,6 +2,7 @@
 import * as THREE from 'three/webgpu';
 import { G } from './shaders.js';
 import { clamp, damp } from './util.js';
+import { walk } from '../world/worldMap.js';
 
 const FAR = 26, PULL = .9, ray = new THREE.Raycaster(), ndc = new THREE.Vector2(), at = { x: 0, y: 0, z: 0 }, here = { x: 0, z: 0, fy: 0 };
 const ok = Number.isFinite, ease = t => t * t * (3 - 2 * t);
@@ -16,6 +17,7 @@ export class Aim {
       let t = d.y < -1e-3 ? (y - o.y) / d.y : 1e4; if (!(t > 0)) t = 1e4; t = Math.min(t, 1e4); at.x = o.x + d.x * t; at.z = o.z + d.z * t; let dx = at.x - P.x, dz = at.z - P.z; const l = Math.hypot(dx, dz); if (l > FAR) { at.x = P.x + dx / l * FAR; at.z = P.z + dz / l * FAR; } // the sky and the far hills are simply "that way"
       const h = this.floor(at.x, at.z); if (Math.abs(h - base) > (P.z < -209 ? 7 : 2.2) || Math.abs(h - y) < .015) break; y += (h - y) * (i < 3 ? 1 : .5);
     }
+    /* pointed out over nothing: the hand aims at the hero's own height, and no mark is laid on the depths */ this.void = P.x > 600 && walk(at.x, at.z) > .3; if (this.void) { y = base; const t = d.y < -1e-3 ? (y - o.y) / d.y : 1e4, X = o.x + d.x * t, Z = o.z + d.z * t, dx = X - P.x, dz = Z - P.z, l = Math.hypot(dx, dz) || 1, k = Math.min(1, FAR / l); at.x = P.x + dx * k; at.z = P.z + dz * k; }
     if (ok(at.x) && ok(at.z) && ok(y)) { this.last.x = at.x; this.last.z = at.z; this.last.y = y; } return this.last;
   }
   /** How far the pointer is from a thing: from its foot, or from its middle as the eye sees it. */
@@ -46,11 +48,11 @@ export class Aim {
     const g = this.g, P = g.player, A = g.aim, I = this.items || this.marks(), on = g.state === 'play' && !P.dead ? 1 : 0, c = P.ec || P.elem.c, busy = P.atk < 1 || P.windT > 0;
     this.show = damp(this.show, on, 16, dt); this.hold = damp(this.hold, on && holding ? 1 : 0, holding ? 18 : 9, dt); this.beat = damp(this.beat || 0, busy ? 1 : 0, busy ? 30 : 7, dt);
     const set = (d, x, z, a) => { d.x = x; d.z = z; d.a = a; d.t = 0; d.c[0] = c.r; d.c[1] = c.g; d.c[2] = c.b; };
-    set(I.ring, A.x, A.z, this.show); I.ring.y = A.y + .05; if (A.lock !== this.held) { this.held = A.lock; if (A.lock) this.pulse = 1; } this.pulse = damp(this.pulse || 0, 0, 6, dt); I.ring.p = Math.max(this.beat, A.lock ? this.k : 0); I.ring.seed = Math.max(this.beat, this.pulse); // drawn together by a cast or a hold, bright for a moment at the start of either
+    this.seen = damp(this.seen ?? 1, this.void && !A.lock ? 0 : 1, this.void ? 40 : 16, dt); set(I.ring, A.x, A.z, this.show * (this.seen < .05 ? 0 : this.seen)); I.ring.y = A.y + .05; if (A.lock !== this.held) { this.held = A.lock; if (A.lock) this.pulse = 1; } this.pulse = damp(this.pulse || 0, 0, 6, dt); I.ring.p = Math.max(this.beat, A.lock ? this.k : 0); I.ring.seed = Math.max(this.beat, this.pulse); // drawn together by a cast or a hold, bright for a moment at the start of either
     const L = this.lock, k = L ? this.k * this.show : 0; set(I.diamond, L?.x ?? A.x, L?.z ?? A.z, k); I.diamond.y = (L?.y ?? A.y) + .055; I.diamond.p = k; I.diamond.sx = I.diamond.sz = ((L?.r ?? .4) * 1.25 + .5) * (1.35 - .35 * k);
     // from the boots to the mark, step by step where the floor climbs
     const dx = A.x - P.x, dz = A.z - P.z, len = Math.hypot(dx, dz), a0 = .5, a1 = Math.max(a0, len - .72), y0 = this.floor(P.x, P.z), flat = Math.abs(A.y - y0) < .04, n = flat ? 1 : I.line.length;
-    I.line.forEach((d, i) => { if (i >= n || a1 - a0 < .3 || this.hold < .01) { d.a = 0; return; } const u0 = a0 + (a1 - a0) * i / n, u1 = a0 + (a1 - a0) * (i + 1) / n, m = (u0 + u1) / 2 / len, x = P.x + dx * m, z = P.z + dz * m; set(d, x, z, this.hold * .85 * this.show); d.rot = Math.atan2(dz, dx); d.sx = (u1 - u0) / 2; d.sz = .085; d.p = u0; d.y = (flat ? A.y : this.floor(x, z)) + .045; });
+    I.line.forEach((d, i) => { if (i >= n || a1 - a0 < .3 || this.hold < .01) { d.a = 0; return; } const u0 = a0 + (a1 - a0) * i / n, u1 = a0 + (a1 - a0) * (i + 1) / n, m = (u0 + u1) / 2 / len, x = P.x + dx * m, z = P.z + dz * m; set(d, x, z, this.hold * .85 * this.show * this.seen); d.rot = Math.atan2(dz, dx); d.sx = (u1 - u0) / 2; d.sz = .085; d.p = u0; d.y = (flat ? A.y : this.floor(x, z)) + .045; });
   }
 }
 

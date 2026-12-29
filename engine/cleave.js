@@ -1,4 +1,4 @@
-// What a great weapon leaves in the air: a sheet of light between the hilt end of the blade and its point, cold along the edge, red with what it went through further back. And whole crescents that leave the weapon and go on alone.
+// What a great weapon leaves in the air: a sheet of light between the hilt end of the blade and its point, white along the edge, dark red with what it went through further back. And whole crescents that leave the weapon and go on alone.
 import * as THREE from 'three/webgpu';
 import { attribute, float, mix, smoothstep, vec2, vec3, vec4 } from 'three/tsl';
 import { SPELL, nz } from './shaders.js';
@@ -6,14 +6,14 @@ import { TAU, clamp } from './util.js';
 
 const NC = 14, COLS = 44, LIFE = .2, KEEP = 26, V = () => ({ x: 0, y: 0, z: 0 });
 const bend = (a, b, c, d, t) => .5 * (2 * b + (c - a) * t + (2 * a - 5 * b + 4 * c - d) * t * t + (3 * b - a - 3 * c + d) * t * t * t), io = t => t * t * (3 - 2 * t);
-/** kind 0: steel, blue at the edge and blood behind it. 1: gold. 2: the eclipse, black and red. 3: clean steel, for one that has cut nothing yet. */
+/** kind 0: a white edge of steel and dark blood behind it. 1: gold. 2: the eclipse, black and red. 3: clean steel, for one that has cut nothing yet. */
 function skin() {
   const d = attribute('d', 'vec4'), u = d.x, v = d.y, a = d.z, k = d.w, m = new THREE.MeshBasicNodeMaterial({ ...SPELL, side: THREE.DoubleSide });
-  const long = nz(vec2(v.mul(1.9), u.mul(.11).add(k.mul(.37)))).x, fine = nz(vec2(v.mul(5.3).add(.3), u.mul(.23))).x, torn = nz(vec2(v.mul(2.2), u.mul(.9))).x, gold = smoothstep(.5, .9, k).mul(smoothstep(1.5, 1.1, k)), dark = smoothstep(1.5, 1.9, k).mul(smoothstep(2.6, 2.2, k)), clean = smoothstep(2.6, 2.9, k);
+  const long = nz(vec2(v.mul(1.9), u.mul(.11).add(k.mul(.37)))).x, fine = nz(vec2(v.mul(5.3).add(.3), u.mul(.23))).x, torn = nz(vec2(v.mul(2.2), u.mul(.9))).x, gold = smoothstep(.5, .9, k).mul(smoothstep(1.5, 1.1, k)), dark = smoothstep(1.5, 1.9, k).mul(smoothstep(2.6, 2.2, k)), clean = smoothstep(2.6, 2.9, k), gore = smoothstep(.5, .1, k);
   const lead = u.mul(-15).exp(), edge = smoothstep(.8, .97, v).mul(smoothstep(1, .985, v)), body = smoothstep(.02, .5, v).mul(smoothstep(1, .94, v)), age = u.oneMinus().max(0), hair = smoothstep(.5, .78, long.mul(.6).add(fine.mul(.55))), rip = smoothstep(u.mul(1.15).sub(.18), u.mul(1.15).add(.08), torn.mul(.75).add(.22)); // hair: what the eye reads as speed
-  const cold = mix(vec3(.1, .62, 2.5), vec3(.75, 1.75, 3.3), lead), red = mix(vec3(.62, .012, .02), vec3(1.7, .07, .05), hair), sun = mix(vec3(1.5, .62, .08), vec3(3, 2.3, 1.1), hair), wrath = mix(vec3(.5, .0, .02), vec3(2.6, .22, .06), hair);
+  const cold = mix(vec3(.62, .52, .55), vec3(2.7, 2.45, 2.4), lead), red = mix(vec3(.17, .002, .006), vec3(1.35, .035, .03), hair.mul(hair)), sun = mix(vec3(1.5, .62, .08), vec3(3, 2.3, 1.1), hair), wrath = mix(vec3(.5, .0, .02), vec3(2.6, .22, .06), hair);
   const back = mix(mix(mix(red, sun, gold), wrath, dark), vec3(.32, .5, .8).mul(hair.mul(.8).add(.4)), clean), front = mix(mix(cold, vec3(3.4, 2.7, 1.4), gold), vec3(3.2, .8, .35), dark);
-  const f = body.mul(age.pow(1.25)).mul(rip).mul(a), g = lead.mul(body.mul(.85).add(edge)).add(edge.mul(age.pow(.8)).mul(.95)).mul(a), solid = mix(mix(float(.62), float(.2), gold), float(.86), dark).mul(clean.mul(-.7).add(1));
+  const f = mix(body.mul(age.pow(1.25)).mul(rip), smoothstep(.04, .3, v).mul(smoothstep(1, .95, v)).mul(age.pow(.5)).mul(rip.mul(.55).add(.45)), gore).mul(a), g = lead.mul(body.mul(mix(float(.85), float(.3), gore)).add(edge)).add(edge.mul(age.pow(.8)).mul(mix(float(.95), float(.6), gore))).mul(a), solid = mix(mix(float(1), float(.2), gold), float(.86), dark).mul(clean.mul(-.7).add(1));
   m.colorNode = vec4(back.mul(f).mul(hair.mul(.75).add(.4)).add(front.mul(g)), f.mul(solid).mul(hair.mul(.45).add(.55)).add(g.mul(.18)).clamp(0, 1)); return m;
 }
 export class Cleaves {

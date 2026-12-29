@@ -18,7 +18,7 @@ body.play #hud,body.draft #hud,body.pause #hud{opacity:1}
 #pips i{width:22px;height:5px;border-radius:3px;background:#ffffff26}
 #pips i.on{background:var(--accent)}#pips i.boss{width:34px;background:#d8384a55}#pips i.boss.on{background:var(--blood)}
 #relics{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px}
-#relics span{position:relative;width:36px;height:36px;border-radius:9px;overflow:hidden;box-shadow:0 0 0 1.5px #f2e4c955}
+#relics span{position:relative;width:36px;height:36px;border-radius:9px;overflow:hidden;box-shadow:0 0 0 1.5px #c98f3c,0 0 0 3px #150c10,0 0 0 4px #6d4a20,0 3px 8px #000a}
 #relics svg,#relics img{width:100%;height:100%;display:block}#relics b{position:absolute;right:2px;bottom:-1px;font-size:13px;text-shadow:0 0 3px #000,0 0 3px #000}
 #boss{position:absolute;left:50%;top:26px;transform:translateX(-50%);width:min(560px,calc(100vw - 420px));text-align:center;opacity:0;transition:opacity .4s}
 #boss.on{opacity:1}#boss h3{font:600 30px/1 var(--disp);margin-bottom:3px}#btitle{display:block;font:italic 500 15px/1 var(--disp);color:#f0d9a8;margin-bottom:10px}
@@ -66,3 +66,4 @@ kbd{font:700 14px/1 var(--body);background:#0e0817e0;border-radius:6px;padding:4
 /* a boss arrives, breaks open or falls: the picture narrows for a moment */
 #hud:before,#hud:after{content:"";position:absolute;left:0;right:0;height:7.5vh;background:#000;z-index:-1;transition:transform .7s cubic-bezier(.6,0,.2,1);pointer-events:none}#hud:before{top:0;transform:translateY(-101%)}#hud:after{bottom:0;transform:translateY(101%)}#hud.scene:before,#hud.scene:after{transform:none}
 #ready{position:absolute;left:0;right:0;bottom:0;height:3px;background:#0a061480;transition:opacity 1.2s .4s,height .35s}#ready i{position:absolute;inset:0;transform-origin:0 50%;transform:scaleX(var(--k,0));background:linear-gradient(90deg,#7a3cff,#c79aff 60%,#fff1c4);box-shadow:0 0 12px #b98cff}#ready span{position:absolute;left:50%;bottom:16px;translate:-50% 8px;opacity:0;transition:opacity .35s,translate .35s;font:600 24px/1 var(--disp);color:#f3dcff;text-shadow:0 2px 4px #000,0 0 14px #9a5cff}#ready.full{opacity:0}body.waking #ready{height:6px}body.waking #ready span{opacity:1;translate:-50% 0}body.waking #title nav{pointer-events:none;opacity:.45!important}body.film #ready{opacity:.55}
+#hud{transition:opacity .25s}body.bare #hud{opacity:0;pointer-events:none}body.bare #hud *{pointer-events:none}

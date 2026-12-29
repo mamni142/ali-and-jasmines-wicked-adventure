@@ -70,6 +70,8 @@ export class VFX {
   bolt(a, b, color, w = .7, dur = .22, p = 0) {
     return this.sprite(S.BOLT, (a.x + b.x) / 2, (a.y + b.y) / 2, (a.z + b.z) / 2, 1, dur, color, { ax: (b.x - a.x) / 2, ay: (b.y - a.y) / 2, az: (b.z - a.z) / 2, w, i: 1.5, p });
   }
+  /** Light needs something dark to stand against: a breath of soot over pale stone, gone as softly as it came. */
+  shade(x, z, r, dur, a = .8, y) { return this.decal(G.SHADOW, x, z, r, dur, 0x000000, { a, y: y ?? .012 }); }
   wave(x, z, size, dur, color, push = 1, o) { this.decal(G.WAVE, x, z, size, dur, color, o); if (push) this.waves.push({ x, z, r: size, t: 0, d: dur, s: push }); if (this.waves.length > 3) this.waves.shift(); }
   /** One solid ice crystal; growth, idle and collapse run on the GPU from its birth time. */
   crystal(x, z, h, w, dur, color, lx = 0, lz = 0, delay = 0, { clear = .12, melt = .16 } = {}) { const i = this.ci = (this.ci + 1) % this.NC, c = rgb(color); this.cry.a.set([x, -.05, z, h, lx, 1, lz, w, c[0], c[1], c[2], melt, U.time.value + delay, dur, Math.random(), clear], i * 16); span(this.cry.buf, i * 16); this.cry.dirty = true; return { i, born: this.cry.a[i * 16 + 12] }; }
@@ -94,7 +96,7 @@ export class VFX {
   /** A trail whose points are laid by the caller (several per frame, along a true arc); each point lives `life` seconds. */
   arc(color, w, life = .17) { const r = this.ribbon({ x: 0, y: 0, z: 0 }, color, w); if (r) { r.arc = life; r.pts = []; } return r; }
   release(r) { if (r) r.src = null; }
-  light(x, y, z, color, i = 40, d = .35) { let s = this.lights[0]; for (const l of this.lights) if (l.i * (1 - l.t / l.d) < s.i * (1 - s.t / s.d)) s = l; s.l.color.set(Array.isArray(color) ? new THREE.Color(...color) : color); s.l.position.set(x, y, z); s.t = 0; s.d = d; s.i = i; }
+  light(x, y, z, color, i = 40, d = .35) { let s = this.lights[0]; for (const l of this.lights) if (l.i * (1 - l.t / l.d) < s.i * (1 - s.t / s.d)) s = l; s.l.color.set(Array.isArray(color) ? new THREE.Color(...color) : color); s.l.position.set(x, y, z); s.t = 0; s.d = d; s.i = i > 14 ? 14 + (i - 14) * .45 : i; /* bright enough to see by, never so bright that pale stone drowns the spell */ }
 
   /** The three marks of the same kind that lie most into this one: the shader grows them together. */
   touching(it, g, o) {

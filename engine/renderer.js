@@ -7,12 +7,12 @@ import { AIR, createAir } from './air.js';
 import { clamp, damp, glide, lerp, noise3 } from './util.js';
 import { grade } from './grade.js';
 
-/** A lamp that costs one comparison wherever its light does not reach; within reach the very same falloff as three's own. */
+/** A lamp that costs one comparison wherever its light does not reach; within reach the same falloff as three's own, but no hotter than two paces off, so that nobody beside a fire burns out to white. */
 class ReachingLight extends THREE.PointLightNode {
   static get type() { return 'ReachingLight'; }
   setupDirect(builder) {
     const D = this.getLightVector(builder), R = this.cutoffDistanceNode, P = this.decayExponentNode, on = this.colorNode;
-    const k = Fn(() => { const o = vec2(0).toVar(), v = D.toVar(), q = dot(v, v).toVar(); If(q.lessThan(R.mul(R)).and(on.r.add(on.g).add(on.b).greaterThan(0)), () => { const w = q.div(R.mul(R)).toVar(), f = w.mul(w).oneMinus().toVar(); o.assign(vec2(f.mul(f).div(q.pow(P.mul(.5)).max(.01)), inverseSqrt(q.max(1e-8)))); }); return o; })().toVar();
+    const k = Fn(() => { const o = vec2(0).toVar(), v = D.toVar(), q = dot(v, v).toVar(); If(q.lessThan(R.mul(R)).and(on.r.add(on.g).add(on.b).greaterThan(0)), () => { const w = q.div(R.mul(R)).toVar(), f = w.mul(w).oneMinus().toVar(); o.assign(vec2(f.mul(f).div(q.pow(P.mul(.5)).max(3)), inverseSqrt(q.max(1e-8)))); }); return o; })().toVar();
     return { lightDirection: D.mul(k.y), lightColor: on.mul(k.x) };
   }
 }

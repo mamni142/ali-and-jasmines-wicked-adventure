@@ -39,7 +39,7 @@ for (const c of CASTS) if (c.m) Object.assign(c.k, { lx: [-1, -1], lz: [.2, .2],
 /** The older gesture whose cloth, hover and light each one borrows. */
 export const BASE = [0, 1, 2, 3, 4, 5, 4, 2, 2, 3, 0, 1, 4, 0, 4, 0, 0, 1, 3, 0, 2];
 /** How the two in plate stand with the weapon drawn: the Warrior trails it, the Paladin holds it across himself. */
-export const STANCE = [{ ht: -.28, bt: -.24, ln: .08, hz: 0, hy: -.03, a: -.95, r: .32, y: -.17, p: -2.35, t: 1.78, g: 1, f: 0 }, { ht: -.2, bt: -.16, ln: .04, hz: 0, hy: -.02, a: -.3, r: .29, y: -.13, p: -1.15, t: .62, g: 1, f: 0 }];
+export const STANCE = [{ ht: -.28, bt: -.24, ln: .08, hz: 0, hy: -.03, a: -.85, r: .37, y: -.2, p: -2.35, t: 1.78, g: 1, f: 0 }, { ht: -.2, bt: -.16, ln: .04, hz: 0, hy: -.02, a: -.34, r: .36, y: -.13, p: -1.15, t: .62, g: 1, f: 0 }];
 /** Seconds from the button to the spell leaving the crystal. */
 export const REL = CASTS.map(c => c.D + c.W), DRAW = CASTS.map(c => c.D);
 const LEAD = { ht: .075, ln: .075, hz: .075, hy: .075, bt: .045, lx: .03, lz: .03, le: .03 }; // includes what the joint filter eats

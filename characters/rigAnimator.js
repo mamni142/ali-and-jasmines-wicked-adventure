@@ -140,7 +140,7 @@ function shell({ p, n, origin, scale, fx, top }) {
 
 const HOLD = new THREE.Matrix4(), BACK = new THREE.Matrix4(), hp = new THREE.Vector3(), hq = new THREE.Quaternion(), bp = new THREE.Vector3(), bq_ = new THREE.Quaternion(), bs = new THREE.Vector3();
 /** Where a great weapon rests across the shoulders, seen from the chest: hand, and the way it points. */
-const REST = { sword: [[-.3, .56, -.255], [.52, -.845, -.125], -.02], hammer: [[.2, .02, -.245], [-.5, .86, .03], 0] };
+const REST = { sword: [[-.3, .81, -.262], [.52, -.78, -.075], -.02], hammer: [[.25, 0, -.365], [-.62, .78, .035], 0] }; /* clear of the cloak, the helm and the floor */
 const rest = k => { const [p, d, r] = REST[k], y = new THREE.Vector3(...d).normalize(), z = new THREE.Vector3(0, 0, 1).addScaledVector(y, -y.z).normalize(), x = new THREE.Vector3().crossVectors(y, z); return new THREE.Matrix4().makeBasis(x, y, z).setPosition(...p); };
 export class LiveRig {
   constructor(rig, scene, { ghosts = 0, scale = 1, grand, crisp } = {}) {
@@ -166,7 +166,7 @@ export class LiveRig {
     if (!this.W) return; this.arm(look.staff?.m || ''); const c = new THREE.Color(); this.rig.parts.forEach((p, i) => {
       const n = p.n, k = /^(staff|orb|halo)$/.test(n) ? 'staff' : /^(brim|cone|hood)$/.test(n) || n === 'head' ? 'hat' : /^(shin|foot)/.test(n) ? 'boots' : /^(scarf|tail|brooch)/.test(n) ? 'amulet' : /^fore/.test(n) ? 'ring' : /^(leg|hair|lock|eyes|beard|brows)/.test(n) || n === 'hips' ? '' : 'cloak', q = look[k];
       if (!q) { this.W[i].set(1, 1, 1, 0); this.M[i].set(1, 1, 1, 0); return; } c.set(q.cloth); this.W[i].set(c.r, c.g, c.b, k === 'ring' || k === 'amulet' ? 0 : k === 'cloak' || k === 'hat' ? 1 : 2); c.set(q.trim); this.M[i].set(c.r, c.g, c.b, (q.tier === 4 ? 2 : q.tier === 3 ? 1.45 : 1) + (q.tier > 1 && /^(staff|hat|cloak)$/.test(k) ? 4 * (1 + (['fire', 'lightning', 'frost', 'arcane'].indexOf(q.el === 'steel' ? 'fire' : q.el) + 5) % 5) : 0));
-    }); const s = look.cloak; if (s) { c.set(s.cloth); this.rig.parts.forEach((p, i) => { if (/^fore/.test(p.n)) this.W[i].set(c.r, c.g, c.b, 1); }); }
+    }); const s = look.cloak; if (s) { c.set(s.cloth); this.rig.parts.forEach((p, i) => { if (/^fore/.test(p.n)) { this.W[i].set(c.r, c.g, c.b, 1); const o = this.rig.parts.findIndex(q => q.n === 'cloak'); if (o >= 0) this.M[i].copy(this.M[o]); } }); } /* the hem of the sleeve goes with the coat, not with the ring on the finger */
   }
   set visible(v) { if (this.model) { this.model.root.visible = v; v = false; } this.mesh.visible = this.line.visible = v; if (this.staff) this.staff.visible = v; }
   ghost(color, d = .44) { if (this.model) return; const g = this.ghosts[this.gi = (this.gi + 1) % this.ghosts.length]; this.pose.R.forEach((v, i) => g.R[i].copy(v)); this.pose.B.forEach((v, i) => g.B[i].copy(v)); g.gu.pos.value.copy(this.u.pos.value); g.gu.cs.value.copy(this.u.cs.value); g.gu.sq.value.copy(this.u.sq.value); g.gu.c.value.copy(color); g.t = 0; g.d = d; g.mesh.visible = true; }
