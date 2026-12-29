@@ -294,7 +294,7 @@ export function spriteMaterial() {
         const w = mix(smoothstep(-1.1, .5, x).mul(.5), sqrt(max(float(1).sub(hx.div(.36).mul(hx.div(.36))), .0001)).mul(.5), step(.5, x));
         const k = float(1).sub(abs(Y).div(w.max(.02))).sub(tail.mul(n1.sub(.2)).mul(1.5)).sub(tail.mul(tail).mul(n2.sub(.3)).mul(1.1)).sub(n2.sub(.5).mul(.3));
         const edge = smoothstep(1, .8, abs(x)).mul(smoothstep(1, .8, abs(y))), body = smoothstep(.02, .14, k).mul(edge), core = smoothstep(.45, .95, k.add(n2.sub(.5).mul(.3)));
-        rgb.assign(mix(mix(vec3(.62, .012, .003), vec3(1.25, .15, .008), smoothstep(.12, .42, k)), vec3(1, .72, .24).mul(1.8), smoothstep(.62, .74, core)).mul(body)); al.assign(body.mul(.8));
+        const st = strands(Y.mul(.9), x.mul(-.6), seed.mul(5)), h = k.mul(.85).add(st.x.mul(.28)).sub(st.y.mul(.3)).sub(tail.mul(.2)); rgb.assign(mix(mix(mix(vec3(.62, .012, .003), vec3(1.25, .15, .008), smoothstep(.12, .42, k)), vec3(1, .72, .24).mul(1.8), smoothstep(.62, .74, core)), pyre(h), PYRE).mul(body)); al.assign(body.mul(.8));
       })
       .ElseIf(Ty.lessThan(2.5), () => { // snowflake: six barbed arms, turning and glinting
         const q = rot(p, T.mul(seed.sub(.5).mul(5)).add(seed.mul(20))), a6 = abs(fract(atan(q.y, q.x).div(TAU).mul(6).add(.5)).sub(.5)).mul(TAU / 6), along = cos(a6).mul(r), off = sin(a6).mul(r), arm = smoothstep(.1, .03, off).mul(step(along, .9)), barb = smoothstep(.07, .02, abs(along.sub(off.mul(.6)).sub(.55))).add(smoothstep(.06, .02, abs(along.sub(off.mul(.6)).sub(.3)))).mul(step(off, .26)), k = max(arm, barb.min(1)).mul(smoothstep(1, .85, r)).mul(smoothstep(1, .55, t)), glint = sin(T.mul(13).add(seed.mul(50))).mul(.5).add(.5).pow(4);
@@ -348,7 +348,7 @@ export function spriteMaterial() {
         // Three flat tones with crisp borders: gold heart, vermilion body, charred tips
         const heat = v.sub(.45).mul(1.7).add(u.oneMinus().mul(.62)), gold = smoothstep(.8, .88, heat).mul(smoothstep(.5, .26, u)), hotO = smoothstep(.44, .6, heat), ember = smoothstep(.3, .1, heat.add(u.oneMinus().mul(.2)));
         const tone = mix(mix(mix(vec3(.6, .008, .002), vec3(1.25, .13, .005), hotO), vec3(1, .66, .16).mul(1.5), gold), vec3(.024, .003, .0015), ember);
-        rgb.assign(tone.mul(body).add(vec3(.024, .004, .002).mul(smokeE.mul(body.oneMinus())))); al.assign(max(body.mul(.94), smokeE.mul(.7)));
+        const st = strands(tw.mul(.8), u, seed.mul(5)), h = heat.mul(.86).add(st.x.mul(.3)).sub(st.y.mul(.42)).sub(.14), soft = smoothstep(.42, .62, v.sub(st.y.mul(.1)).add(st.x.mul(.05))).mul(cutE); rgb.assign(mix(tone.mul(body), pyre(h).mul(soft), PYRE).add(vec3(.024, .004, .002).mul(smokeE.mul(body.oneMinus())))); al.assign(max(mix(body.mul(.94), soft.mul(smoothstep(-.1, .5, h).mul(.35).add(.5)), PYRE), smokeE.mul(mix(float(.7), float(.42), PYRE))));
       })
       .ElseIf(Ty.greaterThan(13.5), () => { // light shaft, x points up
         const u = x.mul(.5).add(.5), n = nz(vec2(y.mul(.35).add(seed), u.mul(.12).sub(T.mul(.12)))).r, n2 = nz(vec2(y.mul(1.1).add(seed), u.mul(.1).add(T.mul(.05)))).g, env = smoothstep(0, .1, t).mul(t.oneMinus().pow(1.4)), k = exp(y.mul(y).mul(-4.5)).sub(.011).max(0).mul(u.oneMinus().max(0).pow(1.7)).mul(smoothstep(0, .06, u)).mul(n.mul(.8).add(ridge(n2, .12).mul(.8)).add(.1));
@@ -478,6 +478,12 @@ export function meteorMaterial() {
   m.colorNode = vec3(.05, .035, .04).mul(n.add(.5)); const rk = varying(b.y); m.emissiveNode = mix(mix(vec3(1, .16, .02), vec3(1, .75, .3).mul(2.4), s.min(1)).mul(s.add(.12)).mul(1.5), mix(vec3(.5, .035, .002), vec3(2.4, .55, .05), s.mul(s).min(1)).mul(s.mul(s).mul(s).mul(.85).add(.02)), rk).add(vec3(1, .68, .26).mul(smoothstep(.55, 1, varying(r1(attribute('normal', 'vec3'))).y.negate())).mul(rk.mul(-1.2).add(1.5))).mul(rk.mul(-.2).add(1)); return m;
 }
 
+/** How finely fire is drawn: 0 as before, 1 with threads of light, dark hollows and torn edges. */
+export const PYRE = uniform(0);
+/** What a flame is made of close to: x bright threads that climb and twist, y hollows where the air shows through. u: across, v: up, sd: its own seed. */
+export const strands = (u, v, sd) => { const T = U.time, w = nz(vec2(u.mul(.7).add(sd), v.mul(.62).sub(T.mul(.95)))), a = nz(vec2(u.mul(1.5).add(w.r.sub(.5).mul(.55)).sub(sd), v.mul(.72).add(w.g.sub(.5).mul(.2)).sub(T.mul(1.35)))), b = nz(vec2(u.mul(3.3).add(w.g.sub(.5).mul(.9)).add(sd.mul(2)), v.mul(1.25).sub(T.mul(2.1)))), line = s => q => smoothstep(s, 0, abs(q.sub(.5))); return vec2(line(.085)(a.r).mul(.75).add(line(.07)(b.g).mul(.5)).min(1), smoothstep(.56, .36, w.g.mul(.55).add(a.g.mul(.45)))); };
+/** Fire by its heat: soot, blood red, vermilion, amber, and only at the very heart white gold. */
+export const pyre = h => mix(mix(mix(vec3(.022, .004, .002), vec3(.62, .016, .001), smoothstep(-.12, .1, h)), vec3(1.5, .13, .004), smoothstep(.08, .32, h)), mix(vec3(2, .56, .03), vec3(2.9, 2, .82), smoothstep(.72, 1.02, h)), smoothstep(.3, .66, h));
 /** 0 where something at p, standing at foot, would cover the wizard on screen; 1 outside a soft oval round hat, robe and boots. */
 export const unveil = (p, foot) => {
   const V = U.view, X = normalize(vec3(V.z, 0, V.x.negate())), Y = cross(V, X), r = p.sub(U.player).sub(vec3(0, .92, 0)), infront = smoothstep(-.35, .1, dot(foot.xz.sub(U.player.xz), normalize(V.xz)));

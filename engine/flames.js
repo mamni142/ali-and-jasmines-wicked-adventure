@@ -2,7 +2,7 @@
 // Wind, dashes and shockwaves bend the tips; the same slow flicker drives the lights.
 import * as THREE from 'three/webgpu';
 import { Fn, attribute, varying, vec2, vec3, vec4, float, sin, abs, mix, step, smoothstep, max, dot, cross, length, normalize, positionGeometry } from 'three/tsl';
-import { U, nz, SPELL as PREMULT, unveil, indoors } from './shaders.js';
+import { U, nz, SPELL as PREMULT, unveil, indoors, strands, pyre, PYRE } from './shaders.js';
 import { instanced } from './vfx.js';
 import { rand, TAU, keep } from './util.js';
 
@@ -62,7 +62,7 @@ function tearMaterial() {
     const n1 = nz(vec2(side.mul(.16).add(s0), v.mul(.34).sub(T.mul(.66)))).toVar(), n2 = nz(vec2(side.mul(.36).add(n1.g.sub(.5).mul(.3)).sub(s0), v.mul(.75).sub(T.mul(1.25)))).toVar(), n3 = nz(vec2(side.mul(.9).add(n2.r.sub(.5).mul(.3)), v.mul(1.5).sub(T.mul(2.1)).add(s0))).g, turb = n1.r.mul(.5).add(n2.g.mul(.34)).add(n3.mul(.16)).sub(.5);
     const k = face.pow(.8).mul(.95).add(turb.mul(2.1).mul(smoothstep(.02, .55, v))).sub(v.pow(1.3).mul(.62)).sub(.06).toVar(), /* the skin of a flame has no edge: it thins out to nothing, and its foot is lost in the embers */ body = smoothstep(.03, .52, k.add(n3.sub(.5).mul(.22))).mul(smoothstep(-.02, .2, v.add(turb.mul(.22)))), heat = k.mul(.62).add(v.oneMinus().pow(1.6).mul(.5)).add(turb.mul(.55)).add(core.mul(.16));
     const tone = mix(mix(mix(vec3(.03, .012, .012), mix(vec3(.5, .018, .002), vec3(1.45, .17, .006), smoothstep(.12, .36, heat)), smoothstep(.02, .17, heat)), vec3(1.9, .6, .04), smoothstep(.34, .62, heat)), vec3(2.3, 1.75, .92), smoothstep(.68, .98, heat));
-    return vec4(tone.mul(body).mul(1.14), body.mul(mix(float(.7), float(.6), core)));
+    const st = strands(side.mul(.55), v, D.y.mul(5.1)), hot = heat.mul(.9).add(st.x.mul(.26)).sub(st.y.mul(.34)); return vec4(mix(tone, pyre(hot), PYRE).mul(body).mul(1.14), body.mul(mix(float(.7), float(.6), core)));
   })();
   return m;
 }
@@ -80,9 +80,10 @@ function tongueMaterial(outdoors = false) {
     const x = G.x, v = G.y, sd = vec2(D.y.mul(7.3), D.y.mul(3.1)), burnt = D.w, ux = x.mul(R);
     const n1 = nz(vec2(ux.mul(.34), v.mul(.3).sub(T.mul(.7))).add(sd)).toVar(), xx = x.add(n1.r.sub(.5).mul(v.mul(1.5).add(.2))).toVar(), n2 = nz(vec2(xx.mul(R).mul(.62).add(n1.g.sub(.5).mul(.2)), v.mul(.5).sub(T.mul(1.15))).sub(sd)).toVar(), n3 = nz(vec2(xx.mul(R).mul(1.5), v.mul(1.1).sub(T.mul(2)).add(n2.r.sub(.5).mul(.3))).add(sd.yx)).g;
     const turb = n2.g.mul(.64).add(n3.mul(.36)), w = v.oneMinus().max(0).pow(.62).mul(.86).add(.02), k = float(1).sub(abs(xx).div(w)).mul(.85).add(turb.sub(.5).mul(2.5).mul(smoothstep(.0, .5, v).mul(.8).add(.2))).sub(v.mul(.24)).sub(burnt.mul(v.mul(.7).add(.75))).add(.06).toVar();
-    const foot = smoothstep(.02, .2, v.add(n2.r.sub(.5).mul(.16))).mul(smoothstep(1, .72, abs(x))).mul(smoothstep(1, .9, v)), body = smoothstep(.03, .1, k).mul(foot), ash = smoothstep(-.3, .02, k).mul(foot).mul(smoothstep(.15, .5, v)), heat = k.sub(v.mul(.42)).add(n3.sub(.5).mul(.5)).sub(burnt.mul(.5));
+    const foot = smoothstep(.02, .2, v.add(n2.r.sub(.5).mul(.16))).mul(smoothstep(1, .72, abs(x))).mul(smoothstep(1, .9, v)), st = strands(xx.mul(R).mul(1.1), v, D.y.mul(5.1)), soft = smoothstep(.0, .3, k.sub(st.y.mul(v.mul(.5).add(.1))).add(st.x.mul(.1))).mul(foot), body = mix(smoothstep(.03, .1, k).mul(foot), soft, PYRE), ash = smoothstep(-.3, .02, k).mul(foot).mul(smoothstep(.15, .5, v)), heat = k.sub(v.mul(.42)).add(n3.sub(.5).mul(.5)).sub(burnt.mul(.5));
     const tone = mix(mix(mix(vec3(.2, .004, .0006), vec3(1.05, .045, .001), smoothstep(-.24, .02, heat)), vec3(1.45, .3, .008), smoothstep(.08, .34, heat)), vec3(1.9, 1.02, .2), smoothstep(.44, .7, heat));
-    return vec4(tone.mul(body).add(vec3(.0116, .0033, .0024).mul(ash.mul(body.oneMinus()))), max(body.mul(.88), ash.mul(.42))).mul(outdoors ? float(1) : max(unveil(W, root), smoothstep(1.4, 1.6, D.y)));
+    const hot = heat.mul(.78).add(st.x.mul(.34)).sub(st.y.mul(.44)).add(v.oneMinus().pow(3).mul(.22)).sub(.02), fine = mix(tone, pyre(hot), PYRE);
+    return vec4(fine.mul(body).add(vec3(.0116, .0033, .0024).mul(ash.mul(body.oneMinus()))), max(body.mul(mix(float(.88), smoothstep(-.1, .6, hot).mul(.42).add(.42), PYRE)), ash.mul(mix(float(.42), float(.24), PYRE)))).mul(outdoors ? float(1) : max(unveil(W, root), smoothstep(1.4, 1.6, D.y)));
   })();
   return m;
 }

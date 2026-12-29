@@ -2,7 +2,7 @@
 // One picture of flame for all of them (three twisted shells, one inside the other), one bed of coals, and only those in sight are ever sent to the graphics card.
 import * as THREE from 'three/webgpu';
 import { Fn, attribute, varying, vec2, vec3, vec4, float, sin, cos, abs, mix, step, smoothstep, dot, length, normalize, positionGeometry, normalGeometry, uniformArray, int, select } from 'three/tsl';
-import { U, nz, PREMULT, indoors } from '../engine/shaders.js';
+import { U, nz, PREMULT, indoors, strands, PYRE } from '../engine/shaders.js';
 import { instanced, S, G } from '../engine/vfx.js';
 import { flicker } from '../engine/flames.js';
 import { M, V, slab, tube } from './props.js';
@@ -48,7 +48,7 @@ function flame() {
     const v = L.y, dir = normalize(L.xz.add(1e-4)), right = normalize(vec2(V0.z, V0.x.negate())), n = normalize(vec3(dir.x, v.sub(.32).mul(.9), dir.y)), face = dot(n, V0).clamp(0, 1), side = dot(dir, right), s0 = D.y.mul(9).add(D.z.mul(1.7)), core = D.z.mul(.5).min(1);
     const n1 = nz(vec2(side.mul(.2).add(s0), v.mul(.36).sub(T.mul(.68)))).toVar(), n2 = nz(vec2(side.mul(.5).add(n1.g.sub(.5).mul(.34)).sub(s0), v.mul(.75).sub(T.mul(1.3)))).toVar(), n3 = nz(vec2(side.mul(1.5).add(n2.r.sub(.5).mul(.34)), v.mul(1.7).sub(T.mul(2.2)).add(s0))).g, turb = n1.r.mul(.4).add(n2.g.mul(.38)).add(n3.mul(.24)).sub(.52);
     const k = face.pow(.9).mul(1.0).add(turb.mul(3.5).mul(smoothstep(0, .4, v).mul(.75).add(.25))).sub(v.pow(1.3).mul(.58)).sub(.05).toVar(), body = smoothstep(.05, .2, k).mul(smoothstep(0, .1, v)), heat = k.mul(.62).add(v.oneMinus().pow(1.6).mul(.44)).add(turb.mul(1.15)).add(core.mul(.22)).sub(.12).add(K.y.mul(.2));
-    const tone = mix(mix(mix(h0, h1, smoothstep(.1, .36, heat)), h2, smoothstep(.34, .62, heat)), h3, smoothstep(.68, 1.0, heat)), char = smoothstep(-.12, .04, k).mul(body.oneMinus()).mul(smoothstep(.42, .7, v)).mul(smoothstep(1, .9, v)).mul(core.oneMinus());
+    const st = strands(side.mul(.6), v, s0), heatF = heat.add(st.x.mul(.24).sub(st.y.mul(.36)).mul(PYRE)).toVar(); const tone = mix(mix(mix(h0, h1, smoothstep(.1, .36, heatF)), h2, smoothstep(.34, .62, heatF)), h3, smoothstep(.68, 1.0, heatF)), char = smoothstep(-.12, .04, k).mul(body.oneMinus()).mul(smoothstep(.42, .7, v)).mul(smoothstep(1, .9, v)).mul(core.oneMinus());
     return vec4(tone.mul(body).add(vec3(.012, .009, .012).mul(char)), body.mul(mix(float(.7), float(.5), core)).add(char.mul(.34)));
   })();
   return m;

@@ -15,7 +15,7 @@ const LIGHT = {
   home: { sky: C(0x8a88e4), gnd: C(0x3c2f58), hemi: 1.3, sun: C(0xffe2a8), key: 2.1, fog: C(0x101a2b), near: 30, far: 60, open: 0, exp: 1.18, mist: .0, mistC: C(0x8a90b8), beam: C(0xffc890), ray: .8 },
   autumn: { sky: C(0xa891d8), gnd: C(0x5a3a3a), hemi: 1.32, sun: C(0xffba66), key: 2.85, fog: C(0x331a14), near: 26, far: 56, open: .12, exp: 1.2, mist: .2, mistC: C(0xe08a48), beam: C(0xff9a4a), ray: 1 },
   frost: { sky: C(0x9ab8f0), gnd: C(0x3c5078), hemi: 1.3, sun: C(0xd4e2ff), key: 1.55, fog: C(0x3c5474), near: 24, far: 50, open: .82, exp: 1.08, mist: .34, mistC: C(0xa8c8ec), beam: C(0xa8ccff), ray: .8 },
-  storm: { sky: C(0x7482ac), gnd: C(0x2a2e42), hemi: 1.42, sun: C(0xa9bce8), key: 1.2, fog: C(0x151c2b), near: 24, far: 50, open: .9, exp: 1.14, mist: .34, mistC: C(0x59688a), beam: C(0x7fa8ff), ray: .5 },
+  storm: { sky: C(0x7482ac), gnd: C(0x2a2e42), hemi: 1.34, sun: C(0xcddbff), key: 2.05, fog: C(0x18233a), near: 26, far: 60, open: .9, exp: 1.16, mist: .12, mistC: C(0x3f5078), beam: C(0x7fa8ff), ray: .55 },
   astral: { sky: C(0x8a86dc), gnd: C(0x2e2450), hemi: 1.3, sun: C(0xd9c4ff), key: 1.75, fog: C(0x1a1038), near: 25, far: 52, open: .75, exp: 1.18, mist: .3, mistC: C(0x6a58b8), beam: C(0xa878ff), ray: 1 },
   town: { sky: C(0x9a8ce0), gnd: C(0x5a3c44), hemi: 1.4, sun: C(0xffcf8c), key: 2.4, fog: C(0x1a1a2c), near: 30, far: 60, open: .35, exp: 1.2, mist: .0, mistC: C(0xd8a070), beam: C(0xffb070), ray: .7 },
   tide: { sky: C(0x6fa2c4), gnd: C(0x1f3a48), hemi: 1.42, sun: C(0xa8e4e0), key: 1.45, fog: C(0x0d2630), near: 24, far: 50, open: .55, exp: 1.16, mist: .4, mistC: C(0x4f8f98), beam: C(0x6fe0d8), ray: .8 },

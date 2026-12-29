@@ -15,7 +15,7 @@ html,body{margin:0;height:100%;background:#0b0714;overflow:hidden}#load{position
 #load h1{position:absolute;margin:0;left:clamp(20px,3.4vw,60px);top:clamp(16px,3.6vh,42px);font:600 clamp(44px,5.7vw,92px)/.86 "Grenze Gotisch","Palatino Linotype",Georgia,serif;filter:drop-shadow(0 2px 0 #2a1408) drop-shadow(0 8px 22px #000a)}#load small{display:block;font-size:.42em;margin:0 0 .12em .06em;color:#f0c98a}#load h1 span{display:block;max-width:5.2em;padding-bottom:.12em;background:linear-gradient(#fff0bd 8%,#e9b552 40%,#9c5a1e 58%,#f1c469 74%,#8a4a18);-webkit-background-clip:text;background-clip:text;color:#0000}
 #load p{position:absolute;left:0;right:0;margin:0;text-align:center}#lkey{bottom:clamp(52px,12vh,122px);font:600 clamp(20px,1.9vw,30px)/1.2 "Grenze Gotisch","Palatino Linotype",Georgia,serif;letter-spacing:.05em;color:#ffe7b0;text-shadow:0 2px 3px #000,0 0 18px #ff9a3c;animation:lk 2.2s ease-in-out infinite alternate}#ltxt{bottom:20px;font-size:15px;color:#d9c7ea;text-shadow:0 1px 3px #000}#load .bar{position:absolute;left:0;right:0;bottom:0;width:auto;height:4px;margin:0;border:0;border-radius:0;background:#0a0614a0}#lbar{display:block;height:100%;transform-origin:0 50%;transform:scaleX(.02);transition:transform .35s;background:linear-gradient(90deg,#7a3cff,#c79aff 60%,#fff1c4);box-shadow:0 0 12px #b98cff}@keyframes lk{from{opacity:.45}}@media(max-width:860px){#load h1{right:0;left:0;text-align:center}#load h1 span{max-width:none}}@media(prefers-reduced-motion:reduce){#lkey{animation:none}}
 </style>
-<link rel="modulepreload" href="dist/game-SXCTXZWR.js">
+<link rel="modulepreload" href="dist/game-PQPMTBSN.js">
 <script type="importmap">{"imports":{"three":"./vendor/three.webgpu.js","three/webgpu":"./vendor/three.webgpu.js","three/tsl":"./vendor/three.tsl.js"}}</script>
 </head>
 <body class="load">
@@ -58,7 +58,7 @@ const src = new URLSearchParams(location.search).has('src'); if (src) document.q
 const early = () => { window.early = true; document.querySelector('#lkey').textContent = 'Opening the clearing'; for (const k of ['keydown', 'pointerdown']) removeEventListener(k, early); }; for (const k of ['keydown', 'pointerdown']) addEventListener(k, early);
 window.titleUp = () => { for (const k of ['keydown', 'pointerdown']) removeEventListener(k, early); };
 // The first picture is on the screen before anything heavy begins
-requestAnimationFrame(() => setTimeout(() => src ? import('./main.js') : import('./dist/game-SXCTXZWR.js')));
+requestAnimationFrame(() => setTimeout(() => src ? import('./main.js') : import('./dist/game-PQPMTBSN.js')));
 </script>
 </body>
 </html>

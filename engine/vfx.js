@@ -1,7 +1,7 @@
 // CPU side of the effect system: fixed-size pools feeding a handful of instanced draw calls.
 import { grade } from './grade.js';
 import * as THREE from 'three/webgpu';
-import { groundMaterial, spriteMaterial, emberMaterial, shardMaterial, ribbonMaterial, crystalMaterial, meteorMaterial, lanceGeometry, lanceMaterial, U, G, S } from './shaders.js';
+import { PYRE, groundMaterial, spriteMaterial, emberMaterial, shardMaterial, ribbonMaterial, crystalMaterial, meteorMaterial, lanceGeometry, lanceMaterial, U, G, S } from './shaders.js';
 import { Blaze, Burst } from './flames.js';
 import { Bolts } from './bolts.js';
 import { Cleaves } from './cleave.js';
@@ -121,7 +121,7 @@ export class VFX {
     for (const b of [this.emb, this.shd, this.cry]) if (b.dirty) { b.buf.needsUpdate = true; b.dirty = false; }
     this._ribbons(dt); const M = this.met.a; n = 0; keep(this.meteors, alive); for (const q of this.meteors) if (n < 20) { const o = n++ * 16; M[o] = q.x; M[o + 1] = q.y; M[o + 2] = q.z; M[o + 3] = q.s; M[o + 4] = q.spin += dt * (q.dim ? 3 : 7); M[o + 5] = q.dim || 0; } this.met.g.instanceCount = n; this.mm.visible = n > 0; this.met.buf.needsUpdate = true;
     n = 0; keep(this.lances, alive); for (const q of this.lances) if (n < 40) { const o = n++ * 8, A = this.lnc.a; A[o] = q.x; A[o + 1] = q.y; A[o + 2] = q.z; A[o + 3] = q.s; A[o + 4] = q.yaw; A[o + 5] = q.spin += dt * 5.5; A[o + 6] = q.seed; A[o + 7] = 0; } this.lnc.g.instanceCount = n; this.lm.visible = n > 0; if (n) this.lnc.buf.needsUpdate = true;
-    this.forms.update(dt); this.blaze.update(dt); this.bursts.update(dt); this.bolts.update(dt); this.balls.update(dt); this.summon.update(dt); this.cleave.update(dt); this.relicry.update(dt);
+    this.forms.update(dt); this.blaze.update(dt); if (PYRE.value) for (const f of this.blaze.live) if (f.delay <= 0 && !f.pale && Math.random() < dt * 2.6 * Math.min(2, f.h)) this.embers(f.x + (Math.random() - .5) * f.r, f.y + f.h * (.4 + Math.random() * .6), f.z, 1, Math.random() < .35 ? 0xffd078 : 0xff6e1c, { speed: .6, up: 1.9, g: -.7, life: .7 + Math.random() * .7, size: .012 + Math.random() * .014, drag: .8 }); /* the tips tear loose and go up as sparks */ this.bursts.update(dt); this.bolts.update(dt); this.balls.update(dt); this.summon.update(dt); this.cleave.update(dt); this.relicry.update(dt);
     for (const l of this.lights) { l.t = Math.min(l.d, l.t + dt); const to = Math.min(60, l.i * (1 - l.t / l.d) ** 1.6) * (1.1 - U.bright.value * .5); l.now = to > (l.now || 0) ? to : (l.now || 0) + (to - l.now) * (1 - Math.exp(-10 * dt)); l.l.intensity = l.now < .05 ? 0 : l.now; } /* never more than these two, neither casts a shadow, and both die away softly */
     { // a light nobody is using rides along with the nearest spell in flight
       const q = this.travel, l = this.lights.find(l => l.t >= l.d); this.travelK = q && l ? Math.min(1, (this.travelK || 0) + dt * 9) : 0; if (q && l) { Array.isArray(q.c) ? l.l.color.setRGB(...q.c) : l.l.color.set(q.c); const m = Math.max(l.l.color.r, l.l.color.g, l.l.color.b, .01); l.l.color.multiplyScalar(1 / m); l.l.position.set(q.x, q.y + .25, q.z); l.l.intensity = l.now = 24 * (1.1 - U.bright.value * .5) * this.travelK * (q.flick ? .86 + .14 * Math.sin(U.time.value * 41) + .1 * Math.sin(U.time.value * 67) : 1); } }

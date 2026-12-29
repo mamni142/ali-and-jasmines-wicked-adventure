@@ -4,7 +4,7 @@ import { attribute, float, mix, smoothstep, vec2, vec3, vec4 } from 'three/tsl';
 import { SPELL, nz } from './shaders.js';
 import { TAU, clamp } from './util.js';
 
-const NC = 14, COLS = 44, LIFE = .2, KEEP = 26, V = () => ({ x: 0, y: 0, z: 0 });
+const NC = 14, COLS = 44, LIFE = .26, KEEP = 32, V = () => ({ x: 0, y: 0, z: 0 });
 const bend = (a, b, c, d, t) => .5 * (2 * b + (c - a) * t + (2 * a - 5 * b + 4 * c - d) * t * t + (3 * b - a - 3 * c + d) * t * t * t), io = t => t * t * (3 - 2 * t);
 /** kind 0: a white edge of steel and dark blood behind it. 1: gold. 2: the eclipse, black and red. 3: clean steel, for one that has cut nothing yet. */
 function skin() {

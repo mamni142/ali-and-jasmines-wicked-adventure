@@ -1,12 +1,12 @@
 // The light on everything that lives: a low sun that runs along silk and steel, the moon behind it, the nearest fires, and whatever burns in one's own hand.
 // Only looks. Low and Medium leave it out, and so does a weak graphics chip.
 import { Fn, If, uniform, texture, vec2, vec3, vec4, float, dot, cross, normalize, mix, smoothstep, sqrt, sin } from 'three/tsl';
-import { U, noiseTex } from './shaders.js';
+import { U, PYRE, noiseTex } from './shaders.js';
 import { skyAt } from './skylight.js';
 import { grade, GRADES } from './grade.js';
 /** 0 as before, 1 the full light, a little more in Masterly. */
 export const LUSTRE = uniform(0);
-export const lustreFor = renderer => grade.hear(rich => { const id = GRADES[grade.i].id; LUSTRE.value = rich ? 1.2 : renderer.low || id === 'low' || id === 'medium' ? 0 : 1; });
+export const lustreFor = renderer => grade.hear(rich => { const id = GRADES[grade.i].id; LUSTRE.value = rich ? 1.2 : renderer.low || id === 'low' || id === 'medium' ? 0 : 1; PYRE.value = Math.min(1, LUSTRE.value); });
 const SUN = normalize(vec3(-.62, .8, .42)), MOON = normalize(vec3(.62, .34, -.72)), at = (u, l = 0) => texture(noiseTex, u).level(float(l));
 /** Heavy cloth hangs in folds: how much a normal is turned by them. q: place on the garment, k: how much of it is cloth, down: 0 at the shoulder, 1 at the hem. */
 export const folds = Fn(([q, k, down]) => { const o = vec3(0).toVar(); If(k.mul(LUSTRE).greaterThan(.02), () => {

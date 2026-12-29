@@ -7,7 +7,9 @@ import { place } from './locomotion.js';
 import { PREMULT } from '../engine/shaders.js';
 
 /* The blow itself: it gathers, is fastest as it lands, runs on past its mark and swings back to it. */
-const blow = (T, D, W) => { const u = (T - D) / W; if (u <= 0) return 0; if (u < 1) return u * u * (3 - 2 * u) + .8 * (u * u * u - u * u); const s = T - D - W, v = .8 / W; return 1 + v / 17 * Math.sin(17 * s) * Math.exp(-11 * s); };
+const END = 1.1, blow = (T, D, W) => { const u = (T - D) / W; if (u <= 0) return 0; if (u < 1) return (4 - END) * u ** 3 + (END - 3) * u ** 4 - .85 * u * (1 - u) ** 4 /* coils a little deeper before it is let go, so nothing ever stands still */; const s = T - D - W, v = END / W; return 1 + v / 14 * Math.sin(14 * s) * Math.exp(-10 * s); };
+/* The draw starts from rest, hurries, and is still on its way when the blow takes over. */
+const draw = u => { u = clamp(u); return .45 * u * u * (3 - 2 * u) + .55 * (1 - (1 - u) ** 2.2); };
 /** How much further the body goes into a blow than it was first drawn: hips and spine lead, the hands stay where they aim. */
 const DEEP = { ht: 1.3, bt: 1.24, ln: 1.24, hz: 1.35, hy: 1.12 };
 const out3 = t => 1 - (1 - t) ** 3, io2 = t => t < .5 ? 2 * t * t : 1 - 2 * (1 - t) ** 2;
@@ -47,16 +49,16 @@ export const BASE = [0, 1, 2, 3, 4, 5, 4, 2, 2, 3, 0, 1, 4, 0, 4, 0, 0, 1, 3, 0,
 export const STANCE = [{ ht: -.28, bt: -.24, ln: .08, hz: 0, hy: -.03, a: -.85, r: .37, y: -.2, p: -2.35, t: 1.78, g: 1, f: 0 }, { ht: -.2, bt: -.16, ln: .04, hz: 0, hy: -.02, a: -.34, r: .36, y: -.13, p: -1.15, t: .62, g: 1, f: 0 }];
 /** Seconds from the button to the spell leaving the crystal. */
 export const REL = CASTS.map(c => c.D + c.W), DRAW = CASTS.map(c => c.D);
-const LEAD = { ht: .075, ln: .075, hz: .075, hy: .075, bt: .045, lx: .03, lz: .03, le: .03 }; // includes what the joint filter eats
+const LEAD = { ht: .075, ln: .075, hz: .08, hy: .08, bt: .045, lx: .03, lz: .03, le: .03 }, DRAG = { p: -.016, t: -.016, r: -.006 }, LOOSE = { ht: .1, bt: .1, ln: .16, hz: .14, hy: .16, r: .05, y: .12, lx: .16, lz: .16 }; // includes what the joint filter eats
 export class Cast {
   constructor() { this.t = 9; this.w = this.w0 = this.fl = 0; this.kind = 0; this.v = {}; this.v0 = {}; }
   /** A new gesture grows out of wherever the last one was. */
-  start(kind) { const K = CASTS[kind].k; this.m = CASTS[kind].m; if (this.m) { this.dp = K.p[1] - K.p[0]; this.dt = K.t[1] - K.t[0]; } for (const n in K) this.v0[n] = this.w < .03 ? K[n][0] : this.v[n] ?? K[n][0]; this.w0 = this.w; this.t = 0; this.kind = kind; }
+  start(kind) { const K = CASTS[kind].k; this.m = CASTS[kind].m; if (this.m) { this.dp = K.p[1] - K.p[0]; this.dt = K.t[1] - K.t[0]; } this.j ||= {}; for (const n in LOOSE) this.j[n] = 1 + (Math.random() * 2 - 1) * LOOSE[n]; /* no two blows are quite the same */ for (const n in K) this.v0[n] = this.w < .03 ? K[n][0] : this.v[n] ?? K[n][0]; this.w0 = this.w; this.t = 0; this.kind = kind; }
   stop() { this.t = 9; }
   step(dt) {
     if (this.t > 5) { this.w *= Math.exp(-14 * dt); if (this.w < .004) this.w = 0; this.fl *= Math.exp(-9 * dt); return; }
-    const { D, W, H, k } = CASTS[this.kind], t = this.t += dt, d = out3(clamp(t / D)), q = Math.max(0, t - D - W - H); this.w = q > 0 ? (1 + 9 * q) * Math.exp(-9 * q) : lerp(this.w0, 1, d); // critically damped home
-    for (const n in k) { const T = t + (LEAD[n] || 0), [x, y] = k[n]; this.v[n] = T < D ? lerp(this.v0[n], x, out3(T / D)) : x + (y - x) * blow(T, D, W); } // passes the target on the release and glides a little beyond
+    const { D, W, H, k } = CASTS[this.kind], t = this.t += dt, d = out3(clamp(t / D)), q = Math.max(0, t - D - W - H); this.w = q > 0 ? (1 + 8 * q) * Math.exp(-8 * q) : lerp(this.w0, 1, d); // critically damped home
+    for (const n in k) { const T = t + (LEAD[n] || (this.m && DRAG[n]) || 0), j = this.j[n] || 1, x = k[n][0] * j, y = k[n][1] * j; this.v[n] = T < D ? lerp(this.v0[n], x, draw(T / D)) : x + (y - x) * blow(T, D, W); } // passes the target on the release and glides a little beyond
     this.fl = t < D + W ? clamp(t / (D + W)) ** 1.5 : Math.exp(-5 * Math.max(0, q)); if (this.w < .004) { this.w = 0; this.t = 9; }
   }
 }
