@@ -3,6 +3,7 @@ import * as THREE from 'three/webgpu';
 import { output, vec4, attribute, varying, texture, positionGeometry, positionWorld, normalWorld, vec2, vec3, float, smoothstep, mix, sin, abs, dot, normalize, reflect, max, atan, length, floor, fract } from 'three/tsl';
 import { PropBatch, M, V, slab, rock, tube } from './props.js';
 import { U, noiseTex, knee } from '../engine/shaders.js';
+import { lustre } from '../engine/lustre.js';
 import { TAU, lerp, damp } from '../engine/util.js';
 import { eyes, hand, bust, hair, sweep } from './faces.js';
 const { sin: S, cos: C, PI, max: mx, min: mn, hypot, atan2 } = Math; export const LEATHER = 1, METAL = 2, SKIN = 3, HAIR = 4, STARS = 5, GOLD = 0xe0a040, IRON = 0x6a6c7c, up = (a, b, x) => { x = mn(1, mx(0, (x - a) / (b - a))); return x * x * (3 - 2 * x); };
@@ -16,6 +17,7 @@ export function material() {
   const rr = length(P.xz).max(.05), cw = float(.15), an = atan(P.x, P.z), nn = floor(rr.mul(5).add(.5)).div(5).max(.1).mul(6.2832).div(cw).floor(), q0 = vec2(an.div(6.2832).mul(nn), P.y.div(.13)), cid = floor(q0), h1 = fract(sin(dot(cid, vec2(12.9898, 78.233))).mul(43758.5453)), h2 = fract(h1.mul(57.3)), l = fract(q0).sub(.5).sub(vec2(h2.sub(.5), fract(h2.mul(31)).sub(.5)).mul(.4)).mul(vec2(rr.mul(6.2832).div(nn), .13)), sz = h2.mul(.02).add(.022), sd = abs(l.x).div(sz).max(.0001).pow(.6).add(abs(l.y).div(sz.mul(1.25)).max(.0001).pow(.6)), star = smoothstep(1.06, .9, sd).mul(smoothstep(.42, .44, h1)).mul(is(STARS));
   const ao = mix(vec3(.4, .32, .46), vec3(1), a.w), c = mix(t, vec3(1, .62, .2), star).mul(grain.add(1)).mul(ao), nv = dot(Nb, V_).clamp(0, 1), fr = nv.oneMinus().pow(2.6), R = reflect(V_.negate(), Nb), key = normalize(vec3(-.62, 1, .42)), spec = dot(Nb, normalize(key.add(V_))).max(0), env = mix(vec3(.05, .035, .07), vec3(.45, .4, .7), smoothstep(-.2, .9, R.y)).add(vec3(1.4, .85, .4).mul(smoothstep(.32, 0, abs(R.y.sub(.2).add(R.x.mul(.3)))))), warm = smoothstep(-.35, .8, dot(N, normalize(vec3(.75, .3, .55))));
   m.colorNode = c.mul(metal.mul(-.55).add(1)); m.emissiveNode = c.mul(vec3(1.05, .9, .8)).mul(warm.mul(.15).add(.08)).add(env.mul(c).mul(metal).mul(.85)).add(mix(vec3(.28, .42, 1), vec3(1.25, .7, .3), warm).mul(fr).mul(c.mul(1.1).add(.035)).mul(.8)).add(vec3(1, .85, .65).mul(spec.pow(mix(float(22), float(48), metal))).mul(metal.mul(.75).add(is(LEATHER).mul(.13)).add(is(SKIN).mul(.05)).add(is(HAIR).mul(.1)))).add(c.mul(vec3(1.3, .3, .16)).mul(is(SKIN)).mul(smoothstep(-.55, .35, dot(N, key)).mul(smoothstep(.55, -.1, dot(N, key)))).mul(.34)) /* light that went into the skin and came out red */ .add(c.mul(nv.oneMinus().pow(2.2)).mul(is(0).add(is(STARS))).mul(.42)) /* the nap of the cloth */ .add(vec3(1, .6, .2).mul(star).mul(.42)).add(t.mul(a.y).mul(sin(U.time.mul(2.3).add(P.x.mul(5))).mul(.12).add(1)));
+  m.emissiveNode = m.emissiveNode.add(lustre(Nb, positionWorld, c, vec3(metal, is(0).add(is(STARS)).min(1), is(LEATHER)), vec3(is(SKIN), is(HAIR), 0), a.w, vec4(0, -99, 0, .01), vec3(0), vec2(P.x.add(P.z.mul(.8)), P.y)).mul(a.y.min(1).oneMinus()));
   m.outputNode = vec4(knee(output, a.y.mul(1.4).oneMinus().clamp(0, 1)), output.a); return m;
 }
 

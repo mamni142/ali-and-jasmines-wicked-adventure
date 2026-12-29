@@ -196,7 +196,7 @@ async function boot() {
   document.body.classList.add('load'); world.kit.warm = 40; warm.pace(200); const TIMES = show.still ? [0] : [.1, 3.6, 4.6, 5.75, 7.1, 8.6, 10.6, 13]; if (!show.still) show.film.play(); await progress(.9, 'Lighting the lanterns');
   for (const [i, t] of TIMES.entries()) { if (!show.still) show.film.t = t; frame(performance.now(), true); await warm.look(); $('#lbar').style.transform = `scaleX(${.9 + .08 * (i + 1) / TIMES.length})`; } performance.mark('boot: learnt'); await Easel.dry();
   for (const t of TIMES) { if (!show.still) show.film.t = t; frame(performance.now()); await shown(); } if (!show.still) show.film.play();
-  for (let i = 0; i < 2; i++) { frame(performance.now()); await renderer.backend.device?.queue?.onSubmittedWorkDone(); await shown(); } await progress(1, 'Ready');
+  for (let i = 0; i < 2; i++) { frame(performance.now()); await renderer.backend.device?.queue?.onSubmittedWorkDone(); await shown(); } if (!world.wilds.made) world.wilds.build(); /* now, behind the curtain, and not in the first step into the world */ await progress(1, 'Ready');
   document.body.classList.remove('load'); performance.mark('boot: Title'); window.titleUp?.(); if (window.early) { show.film.stop(); show.wake(); } else if (!show.still) show.film.play(); last = performance.now(); g.pace = new Pace(renderer); renderer.setAnimationLoop(t => { if (safe.lost || !g.pace.free) return; safe.run('frame', frame, t); g.pace.sent(); });
   // Then all the rest, a bite per picture: foes, spells, loot, every country's stone and trees, the maps and the talent skies. None of it stutters later, and nobody waits for it before the title
   const rest = async () => {

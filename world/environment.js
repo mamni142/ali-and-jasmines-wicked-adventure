@@ -42,6 +42,9 @@ import { box, capsule, inside, settle } from '../engine/physics.js';
 import { dress, column, bakeAO } from './details.js';
 import { rng, noise3, smooth, TAU, lerp, clamp as cl } from '../engine/util.js';
 import { EDGE, peakLevel } from './peak.js';
+import { grade } from '../engine/grade.js';
+import { lustreFor } from '../engine/lustre.js';
+import { plaza } from './worldMap.js';
 import { placePeak, Frostspire } from './frostspire.js';
 import { Heights } from './heights.js';
 import { Wilds } from './wilds.js';
@@ -128,7 +131,8 @@ export async function createWorld(renderer, scene, say = async () => { }) {
   const hemi = new THREE.HemisphereLight(0x8a88e4, 0x3c2f58, 1.3); scene.add(hemi);
   const key = new THREE.DirectionalLight(0xffe2a8, 2.1); key.castShadow = true; key.shadow.mapSize.set(renderer.low ? 1536 : 2048, renderer.low ? 1536 : 2048); Object.assign(key.shadow.camera, { left: -21, right: 21, top: 19, bottom: -19, near: 1, far: 70 }); key.shadow.bias = -.0006; key.shadow.normalBias = .03; 
   // Nine evenly spaced taps, each blended by the hardware: a soft edge without jaggies and without noise
-  key.shadow.filterNode = Fn(({ depthTexture, shadowCoord }) => { const e = 1.55 / key.shadow.mapSize.x, tap = (x, y) => texture(depthTexture, shadowCoord.xy.add(vec2(x * e, y * e))).compare(shadowCoord.z); let k = tap(0, 0).mul(.25); for (const [x, y] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) k = k.add(tap(x, y).mul(.125)); for (const [x, y] of [[1, 1], [-1, 1], [1, -1], [-1, -1]]) k = k.add(tap(x, y).mul(.0625)); return k; }); scene.add(key, key.target);
+  const S0 = key.shadow.mapSize.x, soft = uniform(1.55 / S0); grade.hear(rich => { const n = rich ? 4096 : S0; key.shadow.mapSize.set(n, n); soft.value = (rich ? 1.9 : 1.55) / n; });
+  key.shadow.filterNode = Fn(({ depthTexture, shadowCoord }) => { const e = soft, tap = (x, y) => texture(depthTexture, shadowCoord.xy.add(vec2(e.mul(x), e.mul(y)))).compare(shadowCoord.z); let k = tap(0, 0).mul(.25); for (const [x, y] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) k = k.add(tap(x, y).mul(.125)); for (const [x, y] of [[1, 1], [-1, 1], [1, -1], [-1, -1]]) k = k.add(tap(x, y).mul(.0625)); return k; }); scene.add(key, key.target);
   const LD = V(-.62, 1, .42).normalize();
   const hearth = new THREE.PointLight(0xffb070, 16, 13, 1.5); scene.add(hearth);
   const spots = [{ x: CAMP.x, z: CAMP.z + .2, y: 2.5, p: .5 }], lamps = [0, 1, 2].map(() => { const l = new THREE.PointLight(0xff9d45, 0, 10.5, 1.6); scene.add(l); return l; }); // three lights follow the nearest lanterns
@@ -230,7 +234,7 @@ export async function createWorld(renderer, scene, say = async () => { }) {
   const W0 = new Burn(dress(group, { fires, R, low: renderer.low, maskAt, heightAt, pondDist, SHRINE, B, M, V, colliders, pools: [...pools, ...trees.filter(t => Math.hypot(t.x, t.z) < 27).map(t => [t.x, t.y, t.z, 1.35 * t.s])] }));
   group.add(B.build());
 
-  let field, wide;
+  let field, wide, sown; const turf = []; /* every bed of grass, for the second sowing (Masterly) */
   /* Grass: every blade bends to wind, footsteps and shockwaves in the vertex shader */
   {
     const pos = [], idx = [], bl = 9; /* fewer blades, each broader at the foot and with one joint more, so it can droop */ for (let b = 0; b < bl; b++) { const a = b * 2.39996, q = Math.sqrt((b + .5) / bl), ox = Math.cos(a) * q * .3, oz = Math.sin(a) * q * .26, lean = .1 + (b * 7 % 5) * .035, la = a * .35 + .3, h = .58 + (b * 5 % 7) / 7 * .42, base = pos.length / 3; const droop = 1.25 + (b % 3) * .3, at = t => [ox + Math.cos(la) * lean * droop * t ** 2.2, h * t * (1 - .13 * droop * t * t), oz + Math.sin(la) * lean * droop * t ** 2.2]; for (const [t, w] of [[0, .0175], [.4, .0155], [.76, .0098]]) for (const s of [-1, 1]) { const [x, y, z] = at(t); pos.push(x + s * w * Math.sin(la + 1.2), y, z - s * w * Math.cos(la + 1.2) * .5); } pos.push(...at(1)); idx.push(base, base + 1, base + 2, base + 1, base + 3, base + 2, base + 2, base + 3, base + 4, base + 3, base + 5, base + 4, base + 4, base + 5, base + 6); }
@@ -253,7 +257,11 @@ export async function createWorld(renderer, scene, say = async () => { }) {
       const lantern = varying(exp(attribute('i0', 'vec4').xz.sub(U.player.xz).length().pow(2).mul(-.22)).mul(smoothstep(-.4, .9, attribute('i0', 'vec4').z.sub(U.player.z)))), dew = varying(smoothstep(.965, 1, sin(b.y.mul(610).add(dot(cameraPosition.xz, vec2(1.9, 1.3))).add(positionGeometry.x.mul(37)).add(T.mul(.35)))).mul(smoothstep(.86, 1, positionGeometry.y.add(.1)))), thin = smoothstep(.25, 1, t).mul(ch.oneMinus());
       m.emissiveNode = m.emissiveNode.add(tip.mul(vec3(1.5, 1.25, .45)).mul(thin.mul(thin)).mul(crest.mul(.3).add(.1))).add(tip.mul(vec3(2.4, 1.45, .5)).mul(lantern).mul(thin).mul(.6)).add(mix(vec3(1, .92, .7), vec3(.7, .92, 1.15), fr0).mul(dew).mul(thin).mul(.8)); }
     if (world) m.emissiveNode = m.emissiveNode.add(vec3(.16, .3, 1).mul(as).mul(smoothstep(.7, 1, t)).mul(smoothstep(.55, .9, rr)).mul(crest.mul(.8).add(.35)).mul(ch.oneMinus()).mul(.8)); return m; };
-    const tuft = (m, list, G) => { const I = instanced(bg, list.length, 8), box = new THREE.Box3(); list.forEach((l, i) => { I.a.set(l, i * 8); box.expandByPoint(V(l[0], l[1], l[2])); }); I.buf.setUsage(THREE.StaticDrawUsage); box.expandByScalar(.9); I.g.boundingBox = box; I.g.boundingSphere = box.getBoundingSphere(new THREE.Sphere()); const mesh = new THREE.Mesh(I.g, m); mesh.receiveShadow = true; G.add(mesh); }, home = blades(false); field = list => { wide ||= blades(true); tuft(wide, list.blades, list.group); };
+    const bald = (x, z, world) => world ? roadAt(x, z) < 1.75 || plaza(x, z) > .3 || PONDS.some(p => Math.hypot(x - p[0], z - p[1]) < p[2] + .2) || stones.at(x, z) || houses.under(x, z, .15) || HEARTS.some(h => Math.hypot(x - h.x, z - h.z) < 6.2) : maskAt(x, z)[0] > .08 || bareHome(x, z) || pondDist(x, z) < .55 || Math.hypot(x, z - SHRINE.z) < 4.85 || Math.hypot(x - CAMP.x - 2, z - CAMP.z + 2.1) < 1.75;
+    const bed = (m, list) => { const I = instanced(bg, list.length, 8), box = new THREE.Box3(); list.forEach((l, i) => { I.a.set(l, i * 8); box.expandByPoint(V(l[0], l[1], l[2])); }); I.buf.setUsage(THREE.StaticDrawUsage); box.expandByScalar(.9); I.g.boundingBox = box; I.g.boundingSphere = box.getBoundingSphere(new THREE.Sphere()); const mesh = new THREE.Mesh(I.g, m); mesh.receiveShadow = true; return mesh; };
+    const tuft = (m, list, G) => { const mesh = bed(m, list); G.add(mesh); turf.push({ mesh, G, m, a: mesh.geometry.attributes.i0.data.array, n: list.length, world: m !== home }); }, home = blades(false);
+    /** Masterly: new tufts between the old ones, from dice of their own, so that nothing else in the land moves; and the old ones throw shadows. Sown the first time somebody asks. */
+    sown = rich => { const D = rng(90210), v = new Float32Array(8); for (const q of turf) { q.mesh.castShadow = rich; if (rich && !q.more) { const L = []; for (let i = 0; i < q.n; i++) { v.set(q.a.subarray(i * 8, i * 8 + 8)); const w = D() * TAU, r = .14 + D() * .24, x = v[0] + Math.cos(w) * r, z = v[2] + Math.sin(w) * r; if (v[1] !== .01 && !bald(x, z, q.world)) L.push([x, heightAt(x, z), z, v[3] * (.72 + D() * .34), (D() - .5) * 1.9, D(), D(), v[7]]); } q.more = L.length ? bed(q.m, L) : new THREE.Group(); q.G.add(q.more); } if (q.more) q.more.visible = rich; } }; field = list => { wide ||= blades(true); tuft(wide, list.blades, list.group); };
     for (const list of plots.values()) tuft(home, list, group);
   }
   /* Drifting leaves and fireflies: no per-frame CPU work at all */
@@ -278,6 +286,7 @@ export async function createWorld(renderer, scene, say = async () => { }) {
       for (const c of new Set([...colliders, ...[...grid.m.values()].flat()])) { if (c.y || c.cap || c.z < EDGE || houses.under(c.x, c.z, .3) || pondDist(c.x, c.z) < c.r || PONDS.some(p => Math.hypot(p[0] - c.x, p[1] - c.z) < p[2] + c.r) || Math.hypot(c.x - FOUNT.x, c.z - FOUNT.z) < 6 || Math.abs(heightAt(c.x, c.z)) > .3) continue; const r = c.box ? Math.min(c.box[0], c.box[1]) * 1.15 : c.r; if (r > .16 && r < 1.9 && !has(c.x, c.z, r)) { pool(c.x, c.z, -(r * 1.24 + .1)); feet++; } } performance.mark('boot: feet ' + feet); }
     for (const c of cells.values()) { group.add(c.group); if (c.cards.length) leafy(c.cards, c.group); if (c.blades.length) field(c); if (c.pools.length) { const I = instanced(flat, c.pools.length, 4); c.pools.forEach((p, i) => I.a.set(p, i * 4)); I.buf.setUsage(THREE.StaticDrawUsage); const q = new THREE.Mesh(I.g, m); q.frustumCulled = false; q.renderOrder = 1; c.group.add(q); } c.cards = c.blades = c.pools = null; } }
   for (const c of colliders) grid.add(c);
+  grade.hear(rich => sown(rich)); lustreFor(renderer);
   const alive = new Alive(kit, houses);
   let seal; { // While the vigil lasts, a wall of rising light closes the ways out
     const m = new THREE.MeshBasicNodeMaterial({ ...PREMULT, side: THREE.DoubleSide }), v = varying(uv()), k = uniform(0), n = texture(noiseTex, vec2(v.x.mul(9), v.y.mul(.35).sub(U.time.mul(.12)))).r, n2 = texture(noiseTex, vec2(v.x.mul(23), v.y.mul(.8).sub(U.time.mul(.21)))).g; m.colorNode = vec4(mix(vec3(.3, .1, .75), vec3(.95, .6, 1.5), smoothstep(.5, .75, n2)).mul(smoothstep(.36, .72, n.mul(.7).add(n2.mul(.4))).mul(v.y.oneMinus().pow(1.6)).add(smoothstep(.05, .0, v.y).mul(.8))).mul(k).mul(.75), 0); seal = new THREE.Mesh(new THREE.CylinderGeometry(20.9, 20.9, 2.3, 96, 1, true).translate(0, 1.15, 0), m); seal.renderOrder = 5; seal.visible = false; seal.k = k; group.add(seal); }

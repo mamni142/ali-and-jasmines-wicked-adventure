@@ -3,6 +3,7 @@
 import * as THREE from 'three/webgpu';
 import { Fn, If, uniform, uv, vec2, vec3, vec4, float, texture, rtt, abs, min, max, smoothstep, exp, length, dot, screenCoordinate, textureSize, int, perspectiveDepthToViewZ } from 'three/tsl';
 import { noiseTex, U } from './shaders.js';
+import { grade } from './grade.js';
 const v3 = () => uniform(new THREE.Vector3());
 /** mist: how much of it lies about; mistC: its colour; pool: the nearest water (x, z, radius, how much rises off it); contact: how deep the creases go. */
 export const AIR = { mist: uniform(0), mistC: uniform(new THREE.Color(.5, .5, .6)), pool: uniform(new THREE.Vector4(0, 0, 1, 0)), contact: uniform(1), eye: v3(), right: v3(), up: v3(), front: v3(), tan: uniform(.25),
@@ -22,6 +23,7 @@ export function createAir(depthTex, u) {
     });
     return vec4(dark.mul(.34).clamp(0, 1), veil, z, 1);
   })(), null, null, { type: THREE.HalfFloatType, depthBuffer: false, resolutionScale: .5 });
+  grade.hear(rich => { sheet.setResolutionScale(rich ? 1 : .5); AIR.contact.value = rich ? 1.35 : 1; }); // Masterly: worked out for every single pixel, and a little deeper
   /** Darken and veil the finished light. Whatever shines by itself stays clear. */
   return (hdr, p) => {
     const z = far(p).toVar(), a = sheet.sample(p).level(float(0)).toVar();
